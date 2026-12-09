@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insubordination — Teacher Dashboard</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css">
+<style>
+main{padding:0 22px 26px}
+.login{max-width:440px;margin:40px auto;padding:26px 28px}
+.login h2{margin:0 0 4px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:28px;letter-spacing:.04em;color:var(--olv)}
+.row{display:flex;gap:8px;align-items:center}
+.or{margin:16px 0 4px;color:var(--dim);font-size:13px;text-align:center}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:16px 20px;margin-bottom:16px}
+.bigcode{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:52px;font-weight:900;letter-spacing:.16em;color:var(--olv);line-height:1}
+.joinhint{font-size:14px;line-height:1.5}
+.grid{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+.box{padding:14px 16px}
+.box h2{margin:0 0 10px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:21px;letter-spacing:.05em;color:var(--olv);display:flex;align-items:center;gap:8px}
+.box h2 .n{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim);letter-spacing:.1em}
+.stu{display:flex;align-items:center;gap:8px;padding:7px 4px;border-top:1px solid var(--line);font-size:14px}
+.stu label{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;min-width:0}
+.stu .nmx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:#bbb} .dot.on{background:#3aa55d}
+.pill{font-size:11px;padding:2px 7px;border-radius:10px;background:#e8e2cf;color:var(--dim);white-space:nowrap}
+.pill.play{background:#dfeaf7;color:var(--cob)} .pill.done{background:#efe3d3;color:#8a5a1f}
+.rec{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim);white-space:nowrap}
+.x{border:0;background:none;color:#a33;cursor:pointer;font-size:16px;padding:0 4px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px}
+.game{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:12px}
+.game.over{opacity:.85;background:#faf7ef}
+.gh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.vsline{font-weight:700;font-size:15px} .sc{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:26px;font-weight:900;letter-spacing:.04em}
+.meta{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.12em;color:var(--dim)}
+.gp{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}
+.ph{display:flex;gap:4px;flex-wrap:wrap} .ph.r{justify-content:flex-end}
+.pl{display:flex;gap:6px;align-items:center}
+.res{margin-top:8px;font-size:13px;font-weight:700;color:var(--olv)} .res.hot{color:var(--red)}
+.empty{color:var(--dim);font-size:14px;padding:6px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile b{display:block;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:30px;font-weight:900;color:var(--olv);line-height:1}
+.tile span{font-size:12px;color:var(--dim)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line)} th{font-size:11px;letter-spacing:.08em;color:var(--dim);font-weight:600;text-transform:uppercase}
+.bar{height:10px;background:#e3dcc6;border-radius:5px;overflow:hidden;min-width:80px} .bar div{height:100%;background:var(--olv)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.lnk{border:0;background:none;color:var(--cob);text-decoration:underline;cursor:pointer;font-size:13px;padding:0}
+.opt{font-size:14px;font-weight:600;display:flex;gap:8px;align-items:flex-start;cursor:pointer;max-width:260px}.opt input{margin-top:3px;width:16px;height:16px}
+.offline{background:#fbebeb;color:#8a2a1f;padding:6px 12px;border-radius:6px;font-size:13px}
+@media (max-width:1100px){.grid,.two{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><div><div class="kick">TEACHER DASHBOARD</div><h1>INSUBORDINATION</h1></div><div id="net"></div></header>
+<main id="app"></main>
+<script src="/common.js"></script>
+<script>
+const app = document.getElementById("app");
+let ws = null, code = "", pw = "", snap = null, sel = new Set(), connected = false, retry = 0, timer = null, msg = "";
+function ss(k, v) { try { v === undefined ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
+function sl(k) { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } }
+function genCode() { const a = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; const b = crypto.getRandomValues(new Uint8Array(5)); for (const x of b) s += a[x % a.length]; return s; }
+
+function showLogin(err) {
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  snap = null; document.getElementById("net").innerHTML = "";
+  app.innerHTML = `<div class="panel login"><div class="kick2">TEACHERS ONLY</div><h2>COMMAND CENTER</h2>
+    <label class="f" for="pw">Teacher password</label><input class="txt" id="pw" type="password" autocomplete="current-password" value="${esc(sl("insub-pw"))}">
+    ${err ? `<p class="warn">${esc(err)}</p>` : ""}
+    <p><button class="go" id="create" style="width:100%;margin-top:12px">Create a new class</button></p>
+    <div class="or">or reopen a class you already made</div>
+    <div class="row"><input class="txt code" id="code" maxlength="8" placeholder="CODE" value="${esc(sl("insub-tcode").toUpperCase())}"><button class="go alt" id="open">Open</button></div>
+    <p class="muted small">Your class stays saved, so you can reopen it any day with the same code.</p></div>`;
+  const P = () => document.getElementById("pw").value;
+  document.getElementById("create").onclick = () => { if (!P()) return showLogin("Type your password first."); start(genCode(), P(), true); };
+  document.getElementById("open").onclick = () => { const c = document.getElementById("code").value.trim().toLowerCase(); if (!/^[a-z0-9]{4,8}$/.test(c)) return showLogin("Class codes are 4–8 letters or numbers."); if (!P()) return showLogin("Type your password first."); start(c, P(), false); };
+}
+function start(c, p, create) { code = c; pw = p; ss("insub-pw", p); ss("insub-tcode", c); connect(create); }
+function connect(create) {
+  clearTimeout(timer);
+  const me = ws = new WebSocket(wsURL("teacher", code));
+  me.onopen = () => { retry = 0; connected = true; me.send(JSON.stringify({ t: "auth", pw, create: !!create })); };
+  me.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.t === "class") { snap = m; render(); }
+    else if (m.t === "error") { if (m.fatal) { me.onclose = null; me.close(); ws = null; showLogin(m.msg); } else { msg = m.msg; render(); setTimeout(() => { msg = ""; render(); }, 3500); } }
+  };
+  me.onclose = () => { if (ws !== me) return; connected = false; render(); retry = Math.min(retry + 1, 6); timer = setTimeout(() => connect(false), 600 * retry); };
+}
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+function gameCard(g) {
+  const n = g.names, shownNow = g.phase === "result" || g.phase === "siege-reveal" || g.phase === "over";
+  const hand = i => (g.hands[i] || []).map(c => cardImg(cardSrc(i, c), "xs", `title="${rank(c)}"`)).join("") || '<span class="muted small">—</span>';
+  const play = i => g.plays[i] ? cardImg(cardSrc(i, g.plays[i]), "mini", `title="${rank(g.plays[i])}${shownNow ? "" : " (not revealed yet)"}"`) + (shownNow ? "" : '<span class="meta">PICKED</span>') : '<span class="meta">…</span>';
+  let status = "";
+  if (g.phase === "choose" || g.phase === "siege") status = `${g.phase === "siege" ? (g.level === 1 ? "Siege · " : "Reinforcements · ") : ""}Waiting on ${[0, 1].filter(i => !g.plays[i]).map(i => esc(n[i])).join(" & ")}`;
+  if (g.phase === "siege-reveal") status = tieText(g.tie)[0] + " " + `Both played a ${rank(g.tie && g.tie.rank)}.`;
+  if ((g.phase === "result" || g.phase === "over") && g.res) status = resBanner(g.res, n) + " · " + resSub(g.res);
+  if (g.phase === "over") status = `Finished · ${finalText(g.score, g.final && g.final.why, n)[0]}`;
+  const hot = g.res && ["upset", "underdog", "siege", "reinforcements"].includes(g.res.k) && g.phase !== "choose";
+  return `<div class="game ${g.phase === "over" ? "over" : ""}">
+    <div class="gh"><div><div class="vsline"><b class="c">${esc(n[0])}</b> vs <b class="j">${esc(n[1])}</b></div><div class="meta">ROUND ${g.round} · DECKS ${g.deckN[0]}/${g.deckN[1]}</div></div>
+      <div class="sc"><span style="color:var(--cob)">${g.score[0]}</span>–<span style="color:var(--jade)">${g.score[1]}</span></div></div>
+    <div class="gp"><div class="ph">${hand(0)}</div><div class="pl">${play(0)}<span class="meta">VS</span>${play(1)}</div><div class="ph r">${hand(1)}</div></div>
+    <div class="res ${hot ? "hot" : ""}">${status}</div>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><span class="meta">${g.fd[0] ? "FACE DOWN " + g.fd[0] + "+" + g.fd[1] : ""}</span>${g.phase !== "over" ? `<button class="lnk" data-end="${esc(g.id)}">End game</button>` : ""}</div>
+  </div>`;
+}
+
+function render() {
+  document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
+  if (!snap) { app.innerHTML = `<div class="panel login"><p>Connecting to class ${esc(code.toUpperCase())}…</p></div>`; return; }
+  const S = snap, st = S.stats, students = S.students.slice().sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
+  for (const s of [...sel]) if (!students.find(x => x.sid === s && !x.busy)) sel.delete(s);
+  const gameOf = id => S.games.find(g => g.id === id);
+  const freeOnline = students.filter(s => s.online && !s.busy).length;
+  const roster = students.map(s => {
+    const g = gameOf(s.gameId), opp = g ? g.names[1 - g.sids.indexOf(s.sid)] : "";
+    const pill = s.busy ? `<span class="pill play">vs ${esc(opp)}</span>` : g ? `<span class="pill done">finished</span>` : `<span class="pill">waiting</span>`;
+    return `<div class="stu"><label><input type="checkbox" data-sid="${esc(s.sid)}" ${s.busy ? "disabled" : ""} ${sel.has(s.sid) ? "checked" : ""}><span class="dot ${s.online ? "on" : ""}" title="${s.online ? "online" : "offline"}"></span><span class="nmx">${esc(s.name)}</span></label>${pill}<span class="rec" title="wins–losses">${s.wins}–${s.games - s.wins}</span><button class="x" data-rm="${esc(s.sid)}" title="Remove from class">×</button></div>`;
+  }).join("") || `<div class="empty">No students yet. Have them open this site and enter code <b>${esc(S.code.toUpperCase())}</b>.</div>`;
+  const live = S.games.filter(g => g.phase !== "over"), done = S.games.filter(g => g.phase === "over");
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+  const cards = Object.keys(st.cards).map(Number).map(r => ({ r, ...st.cards[r], wr: pct(st.cards[r].won, st.cards[r].played) }));
+  const maxPlayed = Math.max(1, ...cards.map(c => c.played));
+  const cardRows = cards.map(c => `<tr><td>${rank(c.r)}</td><td>${c.played}</td><td><div class="row"><div class="bar" style="flex:1"><div style="width:${c.wr}%"></div></div><span style="width:38px;text-align:right">${c.played ? c.wr + "%" : "–"}</span></div></td></tr>`).join("");
+  const leaders = S.students.filter(s => s.games).sort((a, b) => b.wins - a.wins || (b.wins / b.games) - (a.wins / a.games)).slice(0, 10)
+    .map(s => `<tr><td>${esc(s.name)}</td><td>${s.wins}</td><td>${s.games - s.wins}</td><td>${pct(s.wins, s.games)}%</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No finished games yet.</td></tr>`;
+  const hist = S.history.map(h => `<tr><td>${new Date(h.endedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td><td><b class="c">${esc(h.names[0])}</b> vs <b class="j">${esc(h.names[1])}</b></td><td>${h.score[0]}–${h.score[1]}</td><td>${h.winner < 0 ? "Tie" : esc(h.names[h.winner])}</td><td>${h.rounds}</td><td>${{ ten: "Reached 10", out: "Out of cards", siege: "Siege unfinished", teacher: "Ended by you" }[h.why] || ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Finished games appear here.</td></tr>`;
+  app.innerHTML = `
+  <section class="panel top"><div><div class="kick2">CLASS CODE</div><div class="bigcode">${esc(S.code.toUpperCase())}</div></div>
+    <div class="joinhint">Students go to <b>${esc(location.host)}</b><br>and enter this code with their first name.</div>
+    <div style="flex:1"></div>
+    <label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>
+    <button class="go alt" id="leave">Switch class</button></section>
+  ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
+  <div class="grid">
+    <section class="panel box"><h2>STUDENTS <span class="n">${students.filter(s => s.online).length} ONLINE · ${students.length} TOTAL</span></h2>
+      <div class="actions"><button class="go" id="pair" ${sel.size === 2 ? "" : "disabled"}>Pair selected (${sel.size}/2)</button><button class="go alt" id="auto" ${freeOnline >= 2 ? "" : "disabled"}>Auto-pair everyone waiting</button></div>
+      <p class="muted small">Tick two students, then Pair. Auto-pair matches everyone online who isn't in a game.</p>
+      ${roster}</section>
+    <section class="panel box"><h2>LIVE GAMES <span class="n">${live.length}</span></h2>
+      <div class="games">${live.map(gameCard).join("") || '<div class="empty">No games running. Pair some students to start.</div>'}</div>
+      ${done.length ? `<h2 style="margin-top:18px">JUST FINISHED <span class="n">${done.length}</span></h2><div class="games">${done.map(gameCard).join("")}</div>` : ""}
+    </section>
+  </div>
+  <section class="panel box" style="margin-top:16px"><h2>CLASS STATS <span style="flex:1"></span><button class="lnk" id="clear">Clear history &amp; stats</button></h2>
+    <div class="stats">
+      <div class="tile"><b>${st.games}</b><span>games finished</span></div>
+      <div class="tile"><b>${st.rounds}</b><span>rounds played</span></div>
+      <div class="tile"><b>${st.games ? (st.rounds / st.games).toFixed(1) : "–"}</b><span>rounds per game</span></div>
+      <div class="tile"><b>${st.upset}</b><span>upsets (${pct(st.upset, st.rounds)}% of rounds)</span></div>
+      <div class="tile"><b>${st.underdog}</b><span>underdog wins (${pct(st.underdog, st.rounds)}%)</span></div>
+      <div class="tile"><b>${st.sieges}</b><span>sieges (${pct(st.sieges, st.rounds)}%)</span></div>
+      <div class="tile"><b>${st.reinforcements}</b><span>reinforcements</span></div>
+      <div class="tile"><b>${st.stalemates}</b><span>stalemates</span></div>
+    </div>
+    <div class="two">
+      <div><h2>HOW EACH CARD DID</h2><table><tr><th>Card</th><th>Played</th><th>Win rate when played</th></tr>${cardRows}</table>
+        <p class="muted small">Counts every battle, including siege attacks. A tie isn't a win.</p></div>
+      <div><h2>LEADERBOARD</h2><table><tr><th>Student</th><th>Wins</th><th>Losses</th><th>Win %</th></tr>${leaders}</table></div>
+    </div>
+  </section>
+  <section class="panel box" style="margin-top:16px"><h2>GAME HISTORY <span class="n">${S.history.length}</span></h2>
+    <table><tr><th>Ended</th><th>Players</th><th>Score</th><th>Winner</th><th>Rounds</th><th>How it ended</th></tr>${hist}</table></section>`;
+  app.querySelectorAll("input[data-sid]").forEach(b => b.onchange = () => { b.checked ? sel.add(b.dataset.sid) : sel.delete(b.dataset.sid); if (sel.size > 2) { sel.delete([...sel][0]); } render(); });
+  app.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const s = S.students.find(x => x.sid === b.dataset.rm); if (s && confirm(`Remove ${s.name} from the class?`)) send({ t: "remove", sid: s.sid }); });
+  app.querySelectorAll("[data-end]").forEach(b => b.onclick = () => { if (confirm("End this game now?")) send({ t: "end", gid: b.dataset.end }); });
+  const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
+  on("pair", () => { const [a, b] = [...sel]; send({ t: "pair", a, b }); sel.clear(); });
+  on("auto", () => { send({ t: "autopair" }); sel.clear(); });
+  on("clear", () => { if (confirm("Clear the game history, class stats and everyone's win–loss records? Students stay in the class.")) send({ t: "clear" }); });
+  on("leave", () => showLogin(""));
+  const av = document.getElementById("armyView"); if (av) av.onchange = () => send({ t: "settings", armyView: av.checked });
+}
+showLogin("");
+</script>
+</body></html>
