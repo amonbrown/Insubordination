@@ -44,6 +44,7 @@ th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line)} th{font-
 .bar{height:10px;background:#e3dcc6;border-radius:5px;overflow:hidden;min-width:80px} .bar div{height:100%;background:var(--olv)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
 .lnk{border:0;background:none;color:var(--cob);text-decoration:underline;cursor:pointer;font-size:13px;padding:0}
+.opt{font-size:14px;font-weight:600;display:flex;gap:8px;align-items:flex-start;cursor:pointer;max-width:260px}.opt input{margin-top:3px;width:16px;height:16px}
 .offline{background:#fbebeb;color:#8a2a1f;padding:6px 12px;border-radius:6px;font-size:13px}
 @media (max-width:1100px){.grid,.two{grid-template-columns:1fr}}
 </style></head>
@@ -129,6 +130,7 @@ function render() {
   <section class="panel top"><div><div class="kick2">CLASS CODE</div><div class="bigcode">${esc(S.code.toUpperCase())}</div></div>
     <div class="joinhint">Students go to <b>${esc(location.host)}</b><br>and enter this code with their first name.</div>
     <div style="flex:1"></div>
+    <label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>
     <button class="go alt" id="leave">Switch class</button></section>
   ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
   <div class="grid">
@@ -168,6 +170,7 @@ function render() {
   on("auto", () => { send({ t: "autopair" }); sel.clear(); });
   on("clear", () => { if (confirm("Clear the game history, class stats and everyone's win–loss records? Students stay in the class.")) send({ t: "clear" }); });
   on("leave", () => showLogin(""));
+  const av = document.getElementById("armyView"); if (av) av.onchange = () => send({ t: "settings", armyView: av.checked });
 }
 showLogin("");
 </script>
