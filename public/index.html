@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Insubordination — Classroom</title>
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css">
+<style>
+main{padding:0 22px 22px}
+.join{max-width:420px;margin:40px auto;padding:26px 28px}
+.join h2{margin:0 0 4px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:28px;letter-spacing:.04em;color:var(--olv)}
+.wait{max-width:520px;margin:40px auto;padding:28px;text-align:center}
+.wait h2{margin:6px 0;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:32px;letter-spacing:.04em;color:var(--olv)}
+.dots::after{content:"";animation:dots 1.5s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
+.board{display:grid;grid-template-columns:220px minmax(0,1fr) 220px;overflow:hidden;min-height:540px}
+.side{padding:18px 16px}
+#side0{border-right:4px solid var(--cob)} #side1{border-left:4px solid var(--jade)}
+.nm{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;font-size:28px;letter-spacing:.04em;line-height:1;word-break:break-word}
+.nm.cobalt{color:var(--cob)} .nm.jade{color:var(--jade)}
+.you{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;background:var(--olv);color:var(--paper);padding:2px 6px;border-radius:4px;vertical-align:5px}
+.arm,.lbl{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:10.5px;letter-spacing:.18em;color:var(--dim)}
+.lbl{margin:14px 0 6px}
+.tag{margin-top:12px;display:inline-flex;align-items:baseline;gap:8px;padding:6px 14px;border-radius:10px 22px 22px 10px;color:#fff}
+.tag.cobalt{background:var(--cob)} .tag.jade{background:var(--jade)}
+.tag span{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:38px;font-weight:900;line-height:1}
+.tag small{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.15em}
+.meter{height:6px;background:#e3dcc6;border-radius:3px;margin-top:8px;overflow:hidden} .meter div{height:100%;background:var(--olv);transition:width .4s}
+.hand{display:flex;flex-wrap:wrap;gap:8px}
+.counts{display:flex;gap:14px;margin-top:14px;font-size:13px;color:var(--dim)} .counts b{color:var(--ink)}
+#center{display:flex;flex-direction:column;align-items:center;padding:18px 14px;text-align:center}
+.rnd{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px;letter-spacing:.24em;color:var(--olv)}
+.duel{display:flex;align-items:center;gap:18px;margin:16px 0 14px}
+.vs{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;font-size:30px;color:var(--olv)}
+.slot{width:150px;height:210px;border:2px dashed #c9bf9f;border-radius:11px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:13px;position:relative}
+.slot.ready{border:0} .slot.ready span{position:absolute;bottom:8px;left:0;right:0;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:#fff;text-shadow:0 1px 3px #000}
+.fdrow{display:flex;align-items:center;gap:12px;margin-top:10px} .fd{display:flex;gap:4px;min-width:96px;justify-content:center}
+.fdl{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:var(--dim)}
+.sub{margin-top:6px;font-size:14px;max-width:420px}
+.prompt{font-size:16px;font-weight:600;color:var(--olv);min-height:30px}
+aside{padding:14px;max-height:calc(100vh - 110px);min-height:540px;overflow:auto}
+aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:20px;letter-spacing:.05em;color:var(--olv)}
+.status{color:var(--line);font-size:13px}
+.offline{background:#fbebeb;color:#8a2a1f;padding:6px 12px;border-radius:6px;font-size:13px}
+@media (max-width:1050px){.wrap{grid-template-columns:1fr} aside{max-height:none;min-height:0}}
+@media (max-width:720px){.board{grid-template-columns:1fr} #side0{border-right:0;border-bottom:4px solid var(--cob)} #side1{border-left:0;border-top:4px solid var(--jade)} .card.big,.slot{width:120px;height:168px}}
+</style></head>
+<body>
+<header><div><div class="kick">CLASSROOM BATTLES</div><h1>INSUBORDINATION</h1></div><div id="who" class="status"></div><div id="net"></div></header>
+<main id="app"></main>
+<script src="/common.js"></script>
+<script>
+const app = document.getElementById("app");
+let ws = null, code = "", myName = "", state = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null;
+
+function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+
+function showJoin(msg) {
+  ws && ws.close(); ws = null; state = null;
+  document.getElementById("who").textContent = ""; document.getElementById("net").innerHTML = "";
+  app.innerHTML = `<div class="panel join"><div class="kick2">JOIN YOUR CLASS</div><h2>READY FOR BATTLE?</h2>
+    <label class="f" for="code">Class code (from your teacher)</label><input class="txt code" id="code" maxlength="8" autocomplete="off" value="${esc(load("insub-code").toUpperCase())}">
+    <label class="f" for="name">Your first name</label><input class="txt" id="name" maxlength="20" autocomplete="off" value="${esc(load("insub-name"))}">
+    ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
+    <p><button class="go" id="joinBtn" style="width:100%;margin-top:10px">Join</button></p>
+    <p class="muted small">Use your first name or a nickname only. <a href="/practice.html" target="_blank">Practice against the computer</a></p></div>`;
+  const go = () => {
+    const c = document.getElementById("code").value.trim().toLowerCase(), n = document.getElementById("name").value.trim();
+    if (!/^[a-z0-9]{4,8}$/.test(c)) return showJoin("Class codes are 4–8 letters or numbers.");
+    if (!n) return showJoin("Please type your name.");
+    if (c !== load("insub-code")) store("insub-sid-" + c, undefined);
+    store("insub-code", c); store("insub-name", n); code = c; myName = n; fatal = ""; connect();
+  };
+  document.getElementById("joinBtn").onclick = go;
+  app.querySelectorAll("input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go(); });
+}
+
+function connect() {
+  clearTimeout(timers.retry);
+  try { ws = new WebSocket(wsURL("student", code)); } catch (e) { return showJoin("Couldn't connect to the game server."); }
+  const me = ws;
+  ws.onopen = () => { retry = 0; connected = true; me.send(JSON.stringify({ t: "join", name: myName, sid: load("insub-sid-" + code) })); render(); };
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (x) { return; }
+    if (m.t === "you") { store("insub-sid-" + code, m.sid); myName = m.name; }
+    else if (m.t === "state") { state = m.game; record = m.record; myName = m.name; reconcile(); render(); }
+    else if (m.t === "error") { if (m.fatal) { fatal = m.msg; me.onclose = null; me.close(); showJoin(m.msg); } }
+  };
+  ws.onclose = () => {
+    if (ws !== me) return;
+    connected = false; render();
+    retry = Math.min(retry + 1, 6); timers.retry = setTimeout(connect, 600 * retry);
+  };
+}
+function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+
+// keep the game moving: after a result or a tie is shown, ask the server to continue
+function reconcile() {
+  const g = state; clearTimeout(timers.next); clearTimeout(timers.siege);
+  if (!g) { myPick = null; return; }
+  if (myPick && (myPick.round !== g.round || myPick.level !== g.level || g.picked[g.me])) myPick = null;
+  if (g.phase === "result") timers.next = setTimeout(() => send({ t: "next", round: g.round }), 3200);
+  if (g.phase === "siege-reveal") timers.siege = setTimeout(() => send({ t: "siege", round: g.round }), 2200);
+}
+function pick(c) {
+  const g = state; if (!g || !(g.phase === "choose" || g.phase === "siege") || g.picked[g.me] || myPick) return;
+  myPick = { round: g.round, level: g.level, card: c };
+  send({ t: "pick", round: g.round, level: g.level, card: c }); render();
+}
+
+function render() {
+  if (!code) return;
+  document.getElementById("who").innerHTML = `Class <b>${esc(code.toUpperCase())}</b> · ${esc(myName)}${record ? ` · record ${record.wins}–${record.games - record.wins}` : ""} <button class="btn" id="out" style="margin-left:8px">Switch class</button>`;
+  document.getElementById("out").onclick = () => showJoin("");
+  document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
+  const g = state;
+  if (!g) {
+    app.innerHTML = `<div class="panel wait"><div class="kick2">YOU'RE IN, ${esc(myName).toUpperCase()}</div><h2>AWAITING ORDERS<span class="dots"></span></h2>
+      <p>Your teacher will pair you with an opponent. Keep this page open.</p>
+      <p class="muted small">While you wait, you can <a href="/practice.html" target="_blank">practice against the computer</a> in a new tab.</p></div>`;
+    return;
+  }
+  const me = g.me, opp = 1 - me, names = g.names;
+  const pending = myPick && myPick.round === g.round && myPick.level === g.level;
+  const myHand = g.hand.filter((c, k, arr) => !(pending && c === myPick.card && arr.indexOf(c) === k));
+  const canPick = (g.phase === "choose" || g.phase === "siege") && !g.picked[me] && !pending;
+  const side = i => {
+    const mine = i === me;
+    const handHTML = mine ? myHand.map(c => cardImg(cardSrc(i, c), "sm" + (canPick ? " pick" : ""), canPick ? `data-c="${c}" title="Play the ${rank(c)}"` : `title="${rank(c)}"`)).join("")
+      : (g.oppHand ? g.oppHand.map(c => cardImg(cardSrc(i, c), "sm")).join("") : Array(g.handN[i] - (g.picked[i] && !g.plays ? 0 : 0)).fill(0).map(() => cardImg(backSrc(i), "sm")).join(""));
+    return `<div class="nm ${ARMY[i]}">${esc(names[i]).toUpperCase()}${mine ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${ARMY[i].toUpperCase()} ARMY</div>
+      <div class="tag ${ARMY[i]}"><span>${g.score[i]}</span><small>POINTS</small></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 10)}%"></div></div>
+      <div class="lbl">${mine ? "YOUR HAND" : "HAND"}</div><div class="hand">${handHTML || '<i class="muted">empty</i>'}</div>
+      <div class="counts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div>`;
+  };
+  const shown = !!g.plays;
+  const picked = i => g.picked[i] || (i === me && pending);
+  const slot = i => {
+    if (shown) return cardImg(cardSrc(i, g.plays[i]), "big flip");
+    if (g.phase !== "over" && picked(i)) {
+      const face = i === me && (g.myPlay || (pending && myPick.card));
+      return face ? `<div class="slot ready">${cardImg(cardSrc(i, face), "big")}<span>YOUR CARD</span></div>` : `<div class="slot ready">${cardImg(backSrc(i), "big")}<span>READY</span></div>`;
+    }
+    return `<div class="slot">${g.phase === "over" ? "" : g.phase === "siege" ? "attack card" : "waiting…"}</div>`;
+  };
+  const fd = (g.fd[0] || g.fd[1]) && g.phase !== "result" && g.phase !== "over"
+    ? `<div class="fdrow">${[0, 1].map(i => `<div class="fd">${Array(g.fd[i]).fill(0).map(() => cardImg(backSrc(i), "xs")).join("")}</div>`).join('<div class="fdl">FACE DOWN</div>')}</div>` : "";
+  let mid = "";
+  const choosing = g.phase === "choose" || g.phase === "siege";
+  const tag = g.phase === "siege" ? (g.level === 1 ? "SIEGE! " : "REINFORCEMENTS! ") : "";
+  if (choosing) mid = `<div class="prompt">${picked(me) ? `Waiting for ${esc(names[opp])}…` : tag + (g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
+  if (g.phase === "siege-reveal") { const [h, s] = tieText(g.tie); mid = `<div class="banner">${h}</div><div class="sub">${s}</div>`; }
+  if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="muted small" style="margin-top:8px">Next round starting…</div>` : "");
+  if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div><p class="muted">Your teacher will start your next game.</p>`; }
+  const sides = me === 0 ? [0, 1] : [0, 1]; // Cobalt always on the left
+  app.innerHTML = `<div class="wrap"><section class="panel board"><div class="side" id="side0">${side(0)}</div>
+    <div id="center"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="duel">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>${mid}</div>
+    <div class="side" id="side1">${side(1)}</div></section>
+    <aside class="panel"><h2>BATTLE LOG</h2>${logHTML(g.log, names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
+  app.querySelectorAll(".card.pick").forEach(e => e.onclick = () => pick(+e.dataset.c));
+}
+
+code = load("insub-code"); myName = load("insub-name");
+if (code && myName && load("insub-sid-" + code)) { connect(); render(); } else showJoin("");
+</script>
+</body></html>
