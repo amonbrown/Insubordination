@@ -94,8 +94,10 @@ export function endGame(g, why) {
 }
 export function winnerOf(g) { return g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1; }
 
+// how many of each rank are still in a draw pile (counts only, never the order)
+export function deckCounts(deck) { const c = {}; for (let r = 1; r <= 11; r++) c[r] = 0; for (const r of deck) c[r]++; return c; }
 // what one player is allowed to see
-export function viewFor(g, i) {
+export function viewFor(g, i, opts = {}) {
   const t = g.t || freshTable();
   const shown = g.phase === "result" || g.phase === "siege-reveal" || (g.phase === "over" && t.plays[0] !== null && t.plays[1] !== null);
   return {
@@ -104,6 +106,7 @@ export function viewFor(g, i) {
     level: t.level, picked: t.plays.map(x => x !== null), myPlay: t.plays[i], plays: shown ? t.plays.slice() : null,
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 12),
     oppHand: g.phase === "over" ? g.hands[1 - i].slice() : null,
+    army: opts.army ? deckCounts(g.decks[i]) : null,
   };
 }
 // the teacher sees everything

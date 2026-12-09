@@ -28,13 +28,16 @@ function sameText(a, b) { // compare without leaking length/timing much
   for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return d === 0;
 }
-function fresh(code) { return { created: false, code, students: {}, games: {}, history: [], stats: emptyStats(), createdAt: Date.now() }; }
+function fresh(code) { return { created: false, code, students: {}, games: {}, history: [], stats: emptyStats(), settings: { armyView: false }, createdAt: Date.now() }; }
 
 export class Classroom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.s = null;
-    ctx.blockConcurrencyWhile(async () => { this.s = (await ctx.storage.get("s")) || null; });
+    ctx.blockConcurrencyWhile(async () => {
+      this.s = (await ctx.storage.get("s")) || null;
+      if (this.s && !this.s.settings) this.s.settings = { armyView: false }; // classes made before settings existed
+    });
   }
   async save() { await this.ctx.storage.put("s", this.s); }
 
@@ -130,6 +133,8 @@ export class Classroom extends DurableObject {
       delete s.students[m.sid];
       for (const w of this.ctx.getWebSockets("student")) { const x = w.deserializeAttachment(); if (x && x.sid === m.sid) { this.send(w, { t: "error", fatal: true, msg: "Your teacher removed you from the class." }); try { w.close(1000, "removed"); } catch {} } }
       this.cleanupGames();
+    } else if (m.t === "settings") {
+      s.settings.armyView = !!m.armyView;
     } else if (m.t === "clear") {
       s.history = []; s.stats = emptyStats();
       for (const st of Object.values(s.students)) { st.games = 0; st.wins = 0; }
@@ -166,7 +171,7 @@ export class Classroom extends DurableObject {
     const s = this.s, online = this.onlineSids();
     return { t: "class", code: s.code,
       students: Object.values(s.students).map(x => ({ sid: x.sid, name: x.name, online: online.has(x.sid), gameId: x.gameId, busy: this.busy(x), games: x.games, wins: x.wins })),
-      games: Object.values(s.games).map(teacherView), history: s.history.slice(0, 60), stats: s.stats };
+      games: Object.values(s.games).map(teacherView), history: s.history.slice(0, 60), stats: s.stats, settings: s.settings };
   }
   send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch {} }
   broadcast() {
@@ -177,7 +182,7 @@ export class Classroom extends DurableObject {
       const x = w.deserializeAttachment(); if (!x || !x.sid) continue;
       const st = s.students[x.sid]; if (!st) continue;
       const g = st.gameId && s.games[st.gameId];
-      this.send(w, { t: "state", name: st.name, game: g ? viewFor(g, g.sids.indexOf(st.sid)) : null, record: { games: st.games, wins: st.wins } });
+      this.send(w, { t: "state", name: st.name, game: g ? viewFor(g, g.sids.indexOf(st.sid), { army: !!(s.settings && s.settings.armyView) }) : null, record: { games: st.games, wins: st.wins } });
     }
   }
 }
