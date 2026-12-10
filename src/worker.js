@@ -81,7 +81,7 @@ export class Classroom extends DurableObject {
         if (Object.keys(s.students).length >= 80) { this.send(ws, { t: "error", fatal: true, msg: "This class is full." }); return; }
         const sid = rid(12);
         st = s.students[sid] = { sid, name, gameId: null, games: 0, wins: 0, joinedAt: Date.now() };
-      } else if (name) st.name = name;
+      } else if (name && !st.locked) st.name = name; // once the teacher renames a student, the name sticks
       a.sid = st.sid; ws.serializeAttachment(a);
       this.send(ws, { t: "you", sid: st.sid, name: st.name });
       await this.save(); this.broadcast(); return;
@@ -156,6 +156,12 @@ export class Classroom extends DurableObject {
       T.status = "cancelled";
       if (wasRunning) for (const g of Object.values(s.games)) if (g.tm && g.phase !== "over") { endGame(g, "teacher"); this.finish(g); }
       s.tour = null;
+    } else if (m.t === "rename") {
+      const st = s.students[m.sid], name = cleanName(m.name); if (!st || !name) return;
+      st.name = name; st.locked = true;
+      for (const g of Object.values(s.games)) { const i = g.sids.indexOf(st.sid); if (i >= 0) g.names[i] = name; }
+      for (const h of s.history) if (h.sids) { const i = h.sids.indexOf(st.sid); if (i >= 0) h.names[i] = name; }
+      if (s.tour && s.tour.names[st.sid]) s.tour.names[st.sid] = name;
     } else if (m.t === "settings") {
       s.settings.armyView = !!m.armyView;
     } else if (m.t === "clear") {
@@ -183,7 +189,7 @@ export class Classroom extends DurableObject {
     const s = this.s, w = winnerOf(g);
     s.stats.games++;
     g.sids.forEach((sid, i) => { const st = s.students[sid]; if (st) { st.games++; if (w === i) st.wins++; } });
-    s.history.unshift({ id: g.id, names: g.names, score: g.score, winner: w, rounds: g.round, why: g.final.why, endedAt: g.endedAt, startedAt: g.startedAt, tour: !!g.tm });
+    s.history.unshift({ id: g.id, sids: g.sids.slice(), names: g.names.slice(), score: g.score, winner: w, rounds: g.round, why: g.final.why, endedAt: g.endedAt, startedAt: g.startedAt, tour: !!g.tm });
     if (s.history.length > 200) s.history.length = 200;
     this.tourGameOver(g);
   }
