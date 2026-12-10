@@ -22,7 +22,7 @@ main{padding:0 22px 26px}
 .pill{font-size:11px;padding:2px 7px;border-radius:10px;background:#e8e2cf;color:var(--dim);white-space:nowrap}
 .pill.play{background:#dfeaf7;color:var(--cob)} .pill.done{background:#efe3d3;color:#8a5a1f}
 .rec{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dim);white-space:nowrap}
-.x{border:0;background:none;color:#a33;cursor:pointer;font-size:16px;padding:0 4px}
+.x{border:0;background:none;color:#a33;cursor:pointer;font-size:16px;padding:0 4px} .x.ren{color:var(--olv);font-size:15px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
 .games{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:14px}
 .game{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:12px}
@@ -267,7 +267,7 @@ function render() {
   const roster = students.map(s => {
     const g = gameOf(s.gameId), opp = g ? g.names[1 - g.sids.indexOf(s.sid)] : "";
     const pill = s.busy ? `<span class="pill play">vs ${esc(opp)}</span>` : s.tour ? `<span class="pill tour">tournament</span>` : g ? `<span class="pill done">finished</span>` : `<span class="pill">waiting</span>`;
-    return `<div class="stu"><label><input type="checkbox" data-sid="${esc(s.sid)}" ${s.busy || s.tour ? "disabled" : ""} ${sel.has(s.sid) ? "checked" : ""}><span class="dot ${s.online ? "on" : ""}" title="${s.online ? "online" : "offline"}"></span><span class="nmx">${esc(s.name)}</span></label>${pill}<span class="rec" title="wins–losses">${s.wins}–${s.games - s.wins}</span><button class="x" data-rm="${esc(s.sid)}" title="Remove from class">×</button></div>`;
+    return `<div class="stu"><label><input type="checkbox" data-sid="${esc(s.sid)}" ${s.busy || s.tour ? "disabled" : ""} ${sel.has(s.sid) ? "checked" : ""}><span class="dot ${s.online ? "on" : ""}" title="${s.online ? "online" : "offline"}"></span><span class="nmx">${esc(s.name)}</span></label>${pill}<span class="rec" title="wins–losses">${s.wins}–${s.games - s.wins}</span><button class="x ren" data-ren="${esc(s.sid)}" title="Change name">✎</button><button class="x" data-rm="${esc(s.sid)}" title="Remove from class">×</button></div>`;
   }).join("") || `<div class="empty">No students yet. Have them open this site and enter code <b>${esc(S.code.toUpperCase())}</b>.</div>`;
   const live = S.games.filter(g => g.phase !== "over"), done = S.games.filter(g => g.phase === "over");
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
@@ -315,6 +315,8 @@ function render() {
   <section class="panel box" style="margin-top:16px"><h2>GAME HISTORY <span class="n">${S.history.length}</span></h2>
     <table><tr><th>Ended</th><th>Players</th><th>Score</th><th>Winner</th><th>Rounds</th><th>How it ended</th></tr>${hist}</table></section>`;
   app.querySelectorAll("input[data-sid]").forEach(b => b.onchange = () => { b.checked ? sel.add(b.dataset.sid) : sel.delete(b.dataset.sid); if (sel.size > 2) { sel.delete([...sel][0]); } render(); });
+  app.querySelectorAll("[data-ren]").forEach(b => b.onclick = () => { const s = S.students.find(x => x.sid === b.dataset.ren); if (!s) return;
+    const nn = prompt(`New name for ${s.name}:`, s.name); if (nn && nn.trim() && nn.trim() !== s.name) send({ t: "rename", sid: s.sid, name: nn.trim() }); });
   app.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { const s = S.students.find(x => x.sid === b.dataset.rm); if (s && confirm(`Remove ${s.name} from the class?`)) send({ t: "remove", sid: s.sid }); });
   app.querySelectorAll("[data-end]").forEach(b => b.onclick = () => { if (confirm("End this game now?")) send({ t: "end", gid: b.dataset.end }); });
   const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };

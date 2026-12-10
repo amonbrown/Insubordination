@@ -117,12 +117,12 @@ function connect() {
   ws.onopen = () => { retry = 0; connected = true; me.send(JSON.stringify({ t: "join", name: myName, sid: load("insub-sid-" + code) })); render(); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-    if (m.t === "you") { store("insub-sid-" + code, m.sid); myName = m.name; }
+    if (m.t === "you") { store("insub-sid-" + code, m.sid); myName = m.name; store("insub-name", m.name); }
     else if (m.t === "state") {
       // a finished game stays on screen until the student clicks through to the next tournament match
       if (state && state.phase === "over" && m.game && m.game.id !== state.id && !held) held = state;
       if (held && (!m.game || !m.tour)) held = null;
-      state = m.game; record = m.record; tour = m.tour; myName = m.name; reconcile(); render();
+      state = m.game; record = m.record; tour = m.tour; if (m.name !== myName) store("insub-name", m.name); myName = m.name; reconcile(); render();
     }
     else if (m.t === "error") { if (m.fatal) { fatal = m.msg; me.onclose = null; me.close(); showJoin(m.msg); } }
   };
