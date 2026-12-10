@@ -46,6 +46,67 @@ th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line)} th{font-
 .lnk{border:0;background:none;color:var(--cob);text-decoration:underline;cursor:pointer;font-size:13px;padding:0}
 .opt{font-size:14px;font-weight:600;display:flex;gap:8px;align-items:flex-start;cursor:pointer;max-width:260px}.opt input{margin-top:3px;width:16px;height:16px}
 .offline{background:#fbebeb;color:#8a2a1f;padding:6px 12px;border-radius:6px;font-size:13px}
+.tourbox{margin-bottom:16px}
+.tourbox p{margin:4px 0 10px;font-size:14px;line-height:1.45;max-width:820px}
+.tourbox select{font-size:14px;padding:7px;border:1.5px solid var(--line);border-radius:6px;background:#fff}
+.bracket{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px;align-items:flex-start}
+.bcol{flex:none;width:250px}
+.bcol h3{margin:0 0 8px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;color:var(--dim)}
+.bgrp{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.bgrp.top{border-color:#c9a227;box-shadow:0 0 0 2px #f3e3a1 inset}
+.bgrp .gl{font-size:12px;font-weight:700;color:var(--olv);margin-bottom:4px}
+.tm{border-top:1px solid var(--line);padding:5px 0}
+.gl + .tm{border-top:0}
+.tp{display:flex;justify-content:space-between;gap:6px;font-size:14px;padding:1px 0}
+.tp.w{font-weight:800} .tp.l{color:var(--dim);text-decoration:line-through;text-decoration-color:#c9bf9f}
+.tp i{font-style:normal;font-family:'IBM Plex Mono',monospace;font-size:12.5px}
+.ts{font-size:11.5px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:2px}
+.ts .live{color:var(--red);font-weight:700}
+.adv{border:1px solid var(--line);background:#faf7ef;border-radius:5px;font-size:11px;padding:1px 6px;cursor:pointer;color:var(--olv)}
+.adv:hover{background:var(--olv);color:#fff}
+.tbye{font-size:13px;color:var(--dim);border-top:1px dashed var(--line);padding:5px 0}
+.places{flex:none;width:220px}
+.places ol{list-style:none;margin:0;padding:0}
+.places li{display:flex;gap:8px;padding:4px 8px;border-top:1px solid var(--line);font-size:14px;background:#fff}
+.places li span{width:40px;font-family:'IBM Plex Mono',monospace;color:var(--dim)}
+.places li.g1{background:#fbf3d1;font-weight:800} .places li.g2{background:#eef0f2;font-weight:700} .places li.g3{background:#f6e7da;font-weight:700}
+.places li.tbd{color:#b5ad95}
+.pill.tour{background:#f3e3a1;color:#6b5400}
+.watchbtn{border:1.5px solid var(--olv);background:#fff;color:var(--olv);border-radius:6px;font-size:12px;font-weight:700;padding:3px 10px;cursor:pointer}
+.watchbtn:hover{background:var(--olv);color:#fff}
+.game{cursor:zoom-in}
+.wov{position:fixed;inset:0;z-index:60;background:#232b1c;overflow:auto;padding:14px 20px 20px;color:var(--ink)}
+.wtop{display:flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--paper);margin-bottom:12px}
+.wtop .t{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:30px;font-weight:900;letter-spacing:.05em}
+.wtop .m{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.14em;opacity:.8}
+.wtop button{border:1.5px solid var(--line);background:transparent;color:var(--paper);border-radius:8px;padding:8px 14px;font-size:14px;font-weight:700;cursor:pointer}
+.wtop button.cl{background:var(--paper);color:var(--olv);border-color:var(--paper)}
+.wtop button:disabled{opacity:.35;cursor:default}
+.wgrid{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px}
+.wboard{display:grid;grid-template-columns:minmax(230px,1fr) minmax(360px,1.4fr) minmax(230px,1fr);min-height:calc(100vh - 110px);overflow:hidden}
+.wside{padding:20px 18px} .wside.s0{border-right:5px solid var(--cob)} .wside.s1{border-left:5px solid var(--jade)}
+.wnm{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;font-size:40px;letter-spacing:.04em;line-height:1;word-break:break-word}
+.wnm.s0{color:var(--cob)} .wnm.s1{color:var(--jade)}
+.wlbl{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:11px;letter-spacing:.18em;color:var(--dim);margin:16px 0 8px}
+.wtag{margin-top:12px;display:inline-flex;align-items:baseline;gap:8px;padding:8px 18px;border-radius:12px 26px 26px 12px;color:#fff}
+.wtag.s0{background:var(--cob)} .wtag.s1{background:var(--jade)}
+.wtag span{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:54px;font-weight:900;line-height:1} .wtag small{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.15em}
+.wmeter{height:8px;background:#e3dcc6;border-radius:4px;margin-top:10px;overflow:hidden} .wmeter div{height:100%;background:var(--olv)}
+.whand{display:flex;flex-wrap:wrap;gap:10px} .whand .card{width:110px;height:154px}
+.wcounts{display:flex;gap:16px;margin-top:16px;font-size:14px;color:var(--dim)} .wcounts b{color:var(--ink)}
+.wcenter{display:flex;flex-direction:column;align-items:center;padding:22px 16px;text-align:center}
+.wcenter .rnd{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:15px;letter-spacing:.24em;color:var(--olv)}
+.wduel{display:flex;align-items:center;gap:24px;margin:20px 0 16px}
+.wduel .card,.wslot{width:190px;height:266px;border-radius:13px}
+.wslot{border:2px dashed #c9bf9f;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:14px}
+.wpk{position:relative} .wpk .card{filter:brightness(.92)} .wpk span{position:absolute;left:0;right:0;bottom:10px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.14em;color:#fff;background:rgba(30,36,32,.75);padding:3px 0}
+.wvs{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;font-size:40px;color:var(--olv)}
+.wfd{display:flex;align-items:center;gap:12px;margin-top:6px} .wfd div{display:flex;gap:4px;min-width:96px;justify-content:center}
+.wcenter .sub{margin-top:8px;font-size:16px;max-width:460px}
+.wcenter .prompt{font-size:18px;font-weight:600;color:var(--olv)}
+.wlog{padding:14px;max-height:calc(100vh - 110px);overflow:auto}
+.wlog h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.05em;color:var(--olv)}
+@media (max-width:1150px){.wgrid{grid-template-columns:1fr} .wboard{grid-template-columns:1fr;min-height:0} .wside.s0{border-right:0;border-bottom:5px solid var(--cob)} .wside.s1{border-left:0;border-top:5px solid var(--jade)} .wlog{max-height:none}}
 @media (max-width:1100px){.grid,.two{grid-template-columns:1fr}}
 </style></head>
 <body>
@@ -54,7 +115,7 @@ th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line)} th{font-
 <script src="/common.js"></script>
 <script>
 const app = document.getElementById("app");
-let ws = null, code = "", pw = "", snap = null, sel = new Set(), connected = false, retry = 0, timer = null, msg = "";
+let hideHands = false, watching = null, watchTm = null, watchScroll = 0, tTarget = 5, ws = null, code = "", pw = "", snap = null, sel = new Set(), connected = false, retry = 0, timer = null, msg = "";
 function ss(k, v) { try { v === undefined ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} }
 function sl(k) { try { return sessionStorage.getItem(k) || ""; } catch (e) { return ""; } }
 function genCode() { const a = "abcdefghjkmnpqrstuvwxyz23456789"; let s = ""; const b = crypto.getRandomValues(new Uint8Array(5)); for (const x of b) s += a[x % a.length]; return s; }
@@ -97,26 +158,116 @@ function gameCard(g) {
   if ((g.phase === "result" || g.phase === "over") && g.res) status = resBanner(g.res, n) + " · " + resSub(g.res);
   if (g.phase === "over") status = `Finished · ${finalText(g.score, g.final && g.final.why, n)[0]}`;
   const hot = g.res && ["upset", "underdog", "siege", "reinforcements"].includes(g.res.k) && g.phase !== "choose";
-  return `<div class="game ${g.phase === "over" ? "over" : ""}">
-    <div class="gh"><div><div class="vsline"><b class="c">${esc(n[0])}</b> vs <b class="j">${esc(n[1])}</b></div><div class="meta">ROUND ${g.round} · DECKS ${g.deckN[0]}/${g.deckN[1]}</div></div>
+  return `<div class="game ${g.phase === "over" ? "over" : ""}" data-watch="${esc(g.id)}" title="Click to watch full screen">
+    <div class="gh"><div><div class="vsline"><b class="c">${esc(n[0])}</b> vs <b class="j">${esc(n[1])}</b></div><div class="meta">${g.tm ? "TOURNAMENT · " : ""}${g.target !== 10 ? "TO " + g.target + " · " : ""}ROUND ${g.round} · DECKS ${g.deckN[0]}/${g.deckN[1]}</div></div>
       <div class="sc"><span style="color:var(--cob)">${g.score[0]}</span>–<span style="color:var(--jade)">${g.score[1]}</span></div></div>
     <div class="gp"><div class="ph">${hand(0)}</div><div class="pl">${play(0)}<span class="meta">VS</span>${play(1)}</div><div class="ph r">${hand(1)}</div></div>
     <div class="res ${hot ? "hot" : ""}">${status}</div>
-    <div class="row" style="justify-content:space-between;margin-top:6px"><span class="meta">${g.fd[0] ? "FACE DOWN " + g.fd[0] + "+" + g.fd[1] : ""}</span>${g.phase !== "over" ? `<button class="lnk" data-end="${esc(g.id)}">End game</button>` : ""}</div>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><span class="meta">${g.fd[0] ? "FACE DOWN " + g.fd[0] + "+" + g.fd[1] : ""}</span><span class="row" style="gap:12px"><button class="watchbtn" data-watch="${esc(g.id)}">⛶ Watch</button>${g.phase !== "over" ? `<button class="lnk" data-end="${esc(g.id)}">End game</button>` : ""}</span></div>
   </div>`;
+}
+
+// full-screen view of one game, updated live
+function watchHTML(S) {
+  const g = S.games.find(x => x.id === watching); if (!g) return "";
+  const n = g.names, live = S.games.filter(x => x.phase !== "over"), k = live.findIndex(x => x.id === g.id);
+  const shownNow = g.phase === "result" || g.phase === "siege-reveal" || g.phase === "over";
+  const side = i => `<div class="wnm s${i}">${esc(n[i]).toUpperCase()}</div><div class="arm" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.18em;color:var(--dim)">${ARMY[i].toUpperCase()} ARMY</div>
+    <div class="wtag s${i}"><span>${g.score[i]}</span><small>OF ${g.target} POINTS</small></div><div class="wmeter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%"></div></div>
+    <div class="wlbl">${hideHands ? "HAND (HIDDEN)" : `HAND (ONLY YOU AND ${esc(n[i]).toUpperCase()} SEE THIS)`}</div><div class="whand">${(g.hands[i] || []).map(c => hideHands ? cardImg(backSrc(i), "") : cardImg(cardSrc(i, c), "", `title="${rank(c)}"`)).join("") || '<i class="muted">empty</i>'}</div>
+    <div class="wcounts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div>`;
+  const slot = i => {
+    const c = g.plays[i];
+    if (!c) return `<div class="wslot">${g.phase === "over" ? "" : "choosing…"}</div>`;
+    if (shownNow) return cardImg(cardSrc(i, c), "");
+    if (hideHands) return `<div class="wpk">${cardImg(backSrc(i), "")}<span>READY</span></div>`;
+    return `<div class="wpk">${cardImg(cardSrc(i, c), "")}<span>PICKED · NOT REVEALED</span></div>`;
+  };
+  const fd = (g.fd[0] || g.fd[1]) && g.phase !== "result" && g.phase !== "over"
+    ? `<div class="wfd"><div>${Array(g.fd[0]).fill(0).map(() => cardImg(backSrc(0), "xs")).join("")}</div><span class="meta">FACE DOWN</span><div>${Array(g.fd[1]).fill(0).map(() => cardImg(backSrc(1), "xs")).join("")}</div></div>` : "";
+  let mid = "";
+  if (g.phase === "choose" || g.phase === "siege") {
+    const wait = [0, 1].filter(i => !g.plays[i]).map(i => esc(n[i]));
+    mid = `<div class="prompt">${g.phase === "siege" ? (g.level === 1 ? "SIEGE! " : "REINFORCEMENTS! ") : ""}Waiting on ${wait.join(" and ")}…</div>`;
+  }
+  if (g.phase === "siege-reveal") { const [h, sub] = tieText(g.tie); mid = `<div class="banner">${h}</div><div class="sub">${sub}</div>`; }
+  if ((g.phase === "result" || g.phase === "over") && g.res) mid = `<div class="banner">${resBanner(g.res, n)}</div><div class="sub">${resSub(g.res)}</div>`;
+  if (g.phase === "over") { const [h, sub] = finalText(g.score, g.final && g.final.why, n, undefined, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${sub}</div>`; }
+  const T = S.tour, tm = g.tm && T && T.matches[g.tm], grp = tm && T.groups[tm.group];
+  const sub = [g.tm ? `TOURNAMENT${grp ? " · FOR " + placeLabel(grp.lo, grp.hi).toUpperCase() : ""}` : "", `FIRST TO ${g.target}`].filter(Boolean).join(" · ");
+  return `<div class="wov" id="wov"><div class="wtop"><div><div class="t"><span style="color:#8fb3e8">${esc(n[0])}</span> vs <span style="color:#7fcbb6">${esc(n[1])}</span></div><div class="m">${sub}</div></div>
+      <span style="flex:1"></span>
+      ${live.length > 1 || (live.length && k < 0) ? `<button id="wPrev" ${k <= 0 && k !== -1 ? "disabled" : ""}>← Previous game</button><button id="wNext" ${k >= live.length - 1 ? "disabled" : ""}>Next game →</button><span class="m">${k >= 0 ? `${k + 1} OF ${live.length} LIVE` : `${live.length} LIVE`}</span>` : ""}
+      <button id="wHide" title="Use this when the screen is on a projector">${hideHands ? "👁 Show hands" : "🙈 Hide hands (projector)"}</button>${g.phase !== "over" ? `<button id="wEnd">End game</button>` : ""}<button class="cl" id="wClose">Close (Esc)</button></div>
+    <div class="wgrid"><section class="panel wboard"><div class="wside s0">${side(0)}</div>
+      <div class="wcenter"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="wduel">${slot(0)}<div class="wvs">VS</div>${slot(1)}</div>${mid}</div>
+      <div class="wside s1">${side(1)}</div></section>
+      <aside class="panel wlog"><h2>BATTLE LOG</h2>${logHTML(g.log, n) || '<div class="muted">Battle reports appear here.</div>'}</aside></div></div>`;
+}
+
+function tourPanel(S) {
+  const T = S.tour;
+  if (!T) {
+    const ok = S.students.filter(s => s.online && !s.busy).length, inGame = S.students.filter(s => s.online && s.busy).length;
+    const rounds = ok >= 2 ? Math.ceil(Math.log2(ok)) : 0;
+    return `<section class="panel box tourbox"><h2>TOURNAMENT</h2>
+      <p>Everyone online is entered. Each round, winners play winners and losers play losers, so every student plays every round and finishes with a place from 1st to last. Ties get an automatic rematch. Odd numbers get a bye.</p>
+      <div class="row" style="flex-wrap:wrap;gap:12px"><label class="opt" style="max-width:none;align-items:center">Games go to <select id="tTarget">
+        <option value="5" ${tTarget == 5 ? "selected" : ""}>5 points (quick, about 5 min)</option><option value="7" ${tTarget == 7 ? "selected" : ""}>7 points</option><option value="10" ${tTarget == 10 ? "selected" : ""}>10 points (full game)</option></select></label>
+        <button class="go" id="tStart" ${ok >= 2 ? "" : "disabled"}>Start tournament with ${ok} student${ok === 1 ? "" : "s"}</button></div>
+      <p class="muted small" style="margin-top:8px">${ok >= 2 ? `${rounds} round${rounds === 1 ? "" : "s"} for ${ok} students.` : "At least 2 students need to be online and not in a game."}
+        ${inGame ? ` ${inGame} online student${inGame === 1 ? " is" : "s are"} in a game and won't be entered. End ${inGame === 1 ? "that game" : "those games"} first to include them.` : ""}</p></section>`;
+  }
+  const gameOf = id => S.games.find(g => g.id === id);
+  const nm = sid => esc(T.names[sid] || "?") + (T.out[sid] ? ' <span class="muted small">(left)</span>' : "");
+  const scoreOf = (m, sid) => {
+    const g = m.gameId && gameOf(m.gameId);
+    if (!m.winner && g) return g.score[g.sids.indexOf(sid)];
+    if (m.score && m.scoreSids) return m.score[m.scoreSids.indexOf(sid)];
+    return "";
+  };
+  const groups = T.groups.filter(G => G.sids.length > 1);
+  const cur = groups.filter(G => !G.done).reduce((a, G) => Math.min(a, G.depth), 99);
+  const cols = [];
+  for (let d = 0; d < T.rounds; d++) {
+    const gs = groups.filter(G => G.depth === d).sort((a, b) => a.lo - b.lo);
+    const body = gs.map(G => {
+      const ms = G.matches.map(id => T.matches[id]).map(m => {
+        const g = m.gameId && gameOf(m.gameId), live = !m.winner && g && g.phase !== "over";
+        const row = sid => `<div class="tp ${m.winner ? (m.winner === sid ? "w" : "l") : ""}"><span>${nm(sid)}</span><i>${scoreOf(m, sid)}</i></div>`;
+        const st = m.winner
+          ? `<span>${m.note === "forfeit" ? "Forfeit" : m.note === "advanced" ? "Advanced by you" : "Final"}${m.games > 1 ? ` · ${m.games} games (tiebreak)` : ""}</span>`
+          : `${live ? `<span class="live">● LIVE · round ${g.round}</span><button class="adv" data-watch="${esc(g.id)}">⛶ Watch</button>` : "<span>Starting…</span>"}${m.games > 1 ? "<span>Tiebreaker rematch</span>" : ""}
+             <span style="flex:1"></span><button class="adv" data-adv="${esc(m.id)}" data-sid="${esc(m.a)}" title="End this match and move ${esc(T.names[m.a])} up">▲ ${esc(T.names[m.a])}</button><button class="adv" data-adv="${esc(m.id)}" data-sid="${esc(m.b)}" title="End this match and move ${esc(T.names[m.b])} up">▲ ${esc(T.names[m.b])}</button>`;
+        return `<div class="tm">${row(m.a)}${row(m.b)}<div class="ts">${st}</div></div>`;
+      }).join("");
+      const bye = G.bye ? `<div class="tbye">${nm(G.bye)}: bye, moves up</div>` : "";
+      return `<div class="bgrp ${G.lo === 1 && G.hi === 2 ? "top" : ""}"><div class="gl">For ${placeLabel(G.lo, G.hi)}</div>${ms}${bye}</div>`;
+    }).join("") || `<div class="muted small">Waiting for round ${d}…</div>`;
+    cols.push(`<div class="bcol"><h3>ROUND ${d + 1}${d === cur && T.status === "running" ? " · NOW" : ""}</h3>${body}</div>`);
+  }
+  const placed = {}; for (const x of T.standings) placed[x.place] = x;
+  const places = Array.from({ length: T.n }, (_, k) => k + 1).map(p => placed[p]
+    ? `<li class="g${p}"><span>${ord(p)}</span>${esc(placed[p].name)}${placed[p].out ? ' <span class="muted small">(left)</span>' : ""}</li>`
+    : `<li class="tbd"><span>${ord(p)}</span>…</li>`).join("");
+  const head = T.status === "done" ? "FINISHED" : `ROUND ${Math.min(cur, T.rounds - 1) + 1} OF ${T.rounds}`;
+  return `<section class="panel box tourbox"><h2>TOURNAMENT <span class="n">${head} · ${T.n} STUDENTS · FIRST TO ${T.target}</span><span style="flex:1"></span>
+      ${T.status === "done" ? `<button class="go" id="tClose">Close tournament</button>` : `<button class="lnk" id="tCancel">Cancel tournament</button>`}</h2>
+    ${T.status === "running" ? `<p class="muted small">Matches start on their own as soon as both players are free. If a student leaves or gets stuck, use ▲ to move the other player up.</p>` : ""}
+    <div class="bracket">${cols.join("")}<div class="places"><h3 class="meta" style="margin:0 0 8px">FINAL PLACES</h3><ol>${places}</ol></div></div></section>`;
 }
 
 function render() {
   document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
   if (!snap) { app.innerHTML = `<div class="panel login"><p>Connecting to class ${esc(code.toUpperCase())}…</p></div>`; return; }
   const S = snap, st = S.stats, students = S.students.slice().sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
-  for (const s of [...sel]) if (!students.find(x => x.sid === s && !x.busy)) sel.delete(s);
+  for (const s of [...sel]) if (!students.find(x => x.sid === s && !x.busy && !x.tour)) sel.delete(s);
   const gameOf = id => S.games.find(g => g.id === id);
-  const freeOnline = students.filter(s => s.online && !s.busy).length;
+  const freeOnline = students.filter(s => s.online && !s.busy && !s.tour).length;
   const roster = students.map(s => {
     const g = gameOf(s.gameId), opp = g ? g.names[1 - g.sids.indexOf(s.sid)] : "";
-    const pill = s.busy ? `<span class="pill play">vs ${esc(opp)}</span>` : g ? `<span class="pill done">finished</span>` : `<span class="pill">waiting</span>`;
-    return `<div class="stu"><label><input type="checkbox" data-sid="${esc(s.sid)}" ${s.busy ? "disabled" : ""} ${sel.has(s.sid) ? "checked" : ""}><span class="dot ${s.online ? "on" : ""}" title="${s.online ? "online" : "offline"}"></span><span class="nmx">${esc(s.name)}</span></label>${pill}<span class="rec" title="wins–losses">${s.wins}–${s.games - s.wins}</span><button class="x" data-rm="${esc(s.sid)}" title="Remove from class">×</button></div>`;
+    const pill = s.busy ? `<span class="pill play">vs ${esc(opp)}</span>` : s.tour ? `<span class="pill tour">tournament</span>` : g ? `<span class="pill done">finished</span>` : `<span class="pill">waiting</span>`;
+    return `<div class="stu"><label><input type="checkbox" data-sid="${esc(s.sid)}" ${s.busy || s.tour ? "disabled" : ""} ${sel.has(s.sid) ? "checked" : ""}><span class="dot ${s.online ? "on" : ""}" title="${s.online ? "online" : "offline"}"></span><span class="nmx">${esc(s.name)}</span></label>${pill}<span class="rec" title="wins–losses">${s.wins}–${s.games - s.wins}</span><button class="x" data-rm="${esc(s.sid)}" title="Remove from class">×</button></div>`;
   }).join("") || `<div class="empty">No students yet. Have them open this site and enter code <b>${esc(S.code.toUpperCase())}</b>.</div>`;
   const live = S.games.filter(g => g.phase !== "over"), done = S.games.filter(g => g.phase === "over");
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
@@ -125,7 +276,7 @@ function render() {
   const cardRows = cards.map(c => `<tr><td>${rank(c.r)}</td><td>${c.played}</td><td><div class="row"><div class="bar" style="flex:1"><div style="width:${c.wr}%"></div></div><span style="width:38px;text-align:right">${c.played ? c.wr + "%" : "–"}</span></div></td></tr>`).join("");
   const leaders = S.students.filter(s => s.games).sort((a, b) => b.wins - a.wins || (b.wins / b.games) - (a.wins / a.games)).slice(0, 10)
     .map(s => `<tr><td>${esc(s.name)}</td><td>${s.wins}</td><td>${s.games - s.wins}</td><td>${pct(s.wins, s.games)}%</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No finished games yet.</td></tr>`;
-  const hist = S.history.map(h => `<tr><td>${new Date(h.endedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td><td><b class="c">${esc(h.names[0])}</b> vs <b class="j">${esc(h.names[1])}</b></td><td>${h.score[0]}–${h.score[1]}</td><td>${h.winner < 0 ? "Tie" : esc(h.names[h.winner])}</td><td>${h.rounds}</td><td>${{ ten: "Reached 10", out: "Out of cards", siege: "Siege unfinished", teacher: "Ended by you" }[h.why] || ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Finished games appear here.</td></tr>`;
+  const hist = S.history.map(h => `<tr><td>${new Date(h.endedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td><td><b class="c">${esc(h.names[0])}</b> vs <b class="j">${esc(h.names[1])}</b></td><td>${h.score[0]}–${h.score[1]}${h.tour ? ' <span class="pill tour">T</span>' : ""}</td><td>${h.winner < 0 ? "Tie" : esc(h.names[h.winner])}</td><td>${h.rounds}</td><td>${{ ten: "Reached the goal", out: "Out of cards", siege: "Siege unfinished", teacher: "Ended by you" }[h.why] || ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Finished games appear here.</td></tr>`;
   app.innerHTML = `
   <section class="panel top"><div><div class="kick2">CLASS CODE</div><div class="bigcode">${esc(S.code.toUpperCase())}</div></div>
     <div class="joinhint">Students go to <b>${esc(location.host)}</b><br>and enter this code with their first name.</div>
@@ -133,6 +284,7 @@ function render() {
     <label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>
     <button class="go alt" id="leave">Switch class</button></section>
   ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
+  ${tourPanel(S)}
   <div class="grid">
     <section class="panel box"><h2>STUDENTS <span class="n">${students.filter(s => s.online).length} ONLINE · ${students.length} TOTAL</span></h2>
       <div class="actions"><button class="go" id="pair" ${sel.size === 2 ? "" : "disabled"}>Pair selected (${sel.size}/2)</button><button class="go alt" id="auto" ${freeOnline >= 2 ? "" : "disabled"}>Auto-pair everyone waiting</button></div>
@@ -170,8 +322,35 @@ function render() {
   on("auto", () => { send({ t: "autopair" }); sel.clear(); });
   on("clear", () => { if (confirm("Clear the game history, class stats and everyone's win–loss records? Students stay in the class.")) send({ t: "clear" }); });
   on("leave", () => showLogin(""));
+  if (watching && !S.games.find(x => x.id === watching)) { // a tiebreaker rematch replaces the game: follow it
+    const nx = watchTm && S.games.find(x => x.tm === watchTm && x.phase !== "over");
+    watching = nx ? nx.id : null;
+  }
+  if (watching) {
+    const wg = S.games.find(x => x.id === watching); watchTm = wg.tm;
+    app.insertAdjacentHTML("beforeend", watchHTML(S));
+    const wv = document.getElementById("wov"); if (wv) { wv.scrollTop = watchScroll; wv.onscroll = () => { watchScroll = wv.scrollTop; }; } document.body.style.overflow = "hidden";
+    const live = S.games.filter(x => x.phase !== "over"), k = live.findIndex(x => x.id === watching);
+    on("wClose", () => { watching = null; render(); });
+    on("wHide", () => { hideHands = !hideHands; render(); });
+    on("wPrev", () => { const t = k < 0 ? live[live.length - 1] : live[k - 1]; if (t) { watching = t.id; render(); } });
+    on("wNext", () => { const t = k < 0 ? live[0] : live[k + 1]; if (t) { watching = t.id; render(); } });
+    on("wEnd", () => { if (confirm("End this game now?")) send({ t: "end", gid: watching }); });
+  } else document.body.style.overflow = "";
+  app.querySelectorAll("[data-watch]").forEach(b => b.onclick = e => { if (e.target.closest("[data-end]")) return; e.stopPropagation(); watching = b.dataset.watch; watchScroll = 0; render(); });
+  const tt = document.getElementById("tTarget"); if (tt) tt.onchange = () => { tTarget = +tt.value; };
+  on("tStart", () => { const n = S.students.filter(s => s.online && !s.busy).length; if (confirm(`Start a tournament with ${n} students, games to ${tTarget} points?`)) send({ t: "tstart", target: tTarget }); });
+  on("tCancel", () => { if (confirm("Cancel the tournament? Any tournament games still running will end.")) send({ t: "tcancel" }); });
+  on("tClose", () => send({ t: "tcancel" }));
+  app.querySelectorAll("[data-adv]").forEach(b => b.onclick = () => { const T = S.tour, m = T && T.matches[b.dataset.adv]; if (m && confirm(`End this match and move ${T.names[b.dataset.sid]} up?`)) send({ t: "tadvance", mid: m.id, sid: b.dataset.sid }); });
   const av = document.getElementById("armyView"); if (av) av.onchange = () => send({ t: "settings", armyView: av.checked });
 }
+document.addEventListener("keydown", e => {
+  if (!watching) return;
+  if (e.key === "Escape") { watching = null; render(); }
+  if (e.key === "ArrowRight") { const b = document.getElementById("wNext"); if (b && !b.disabled) b.click(); }
+  if (e.key === "ArrowLeft") { const b = document.getElementById("wPrev"); if (b && !b.disabled) b.click(); }
+});
 showLogin("");
 </script>
 </body></html>

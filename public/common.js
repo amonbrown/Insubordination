@@ -28,11 +28,11 @@ function tieText(tie) {
     ? ["SIEGE!", `Both played a ${rank(tie.rank)}. Each side commits 2 cards face down, then plays another card for 2 points.`]
     : ["REINFORCEMENTS!", "Tied again! Each side commits 2 more cards face down and plays their last card for 3 points."];
 }
-function finalText(score, why, names, me) {
+function finalText(score, why, names, me, target) {
   const [a, b] = score, w = a > b ? 0 : b > a ? 1 : -1;
   let head = w < 0 ? `IT'S A TIE ${a}–${b}` : `${esc(names[w]).toUpperCase()} WINS ${Math.max(a, b)}–${Math.min(a, b)}`;
   if (me !== undefined && w >= 0) head = w === me ? `YOU WIN ${Math.max(a, b)}–${Math.min(a, b)}!` : `${esc(names[w]).toUpperCase()} WINS ${Math.max(a, b)}–${Math.min(a, b)}`;
-  const sub = { ten: `${w >= 0 ? esc(names[w]) : "Someone"} reached 10 points.`, siege: "A siege couldn't be finished, so the game ended. Most points wins.",
+  const sub = { ten: `${w >= 0 ? esc(names[w]) : "Someone"} reached ${target || 10} points.`, siege: "A siege couldn't be finished, so the game ended. Most points wins.",
     out: "A player ran out of cards, so the game ended. Most points wins.", teacher: "Your teacher ended this game." }[why] || "";
   return [head, sub];
 }
@@ -48,4 +48,6 @@ function logHTML(log, names) {
     return `<div class="le ${k}"><div class="lh">ROUND ${e.r}</div>${lines}<div class="lr">${res}</div></div>`;
   }).join("");
 }
+function ord(n) { const v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"); }
+function placeLabel(lo, hi) { return hi === lo + 1 ? (lo === 1 ? "1st place: the championship" : `${ord(lo)} place`) : `${ord(lo)}–${ord(hi)} place`; }
 function wsURL(role, code) { return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/${role}?class=${encodeURIComponent(code)}`; }

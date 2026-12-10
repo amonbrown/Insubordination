@@ -65,6 +65,15 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 .check{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
 .check select{font-size:14px;padding:6px;border:1.5px solid var(--line);border-radius:6px;background:#fff}
 .verdict{margin-top:8px;font-weight:700;color:var(--olv)}
+.tourbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:#e9d68a;color:#2d3a24;box-shadow:0 6px 18px rgba(0,0,0,.3);border-radius:10px;padding:9px 16px;margin-bottom:12px;font-size:14px}
+.tourbar b{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.05em}
+.tourbar .rm{color:#fff;background:var(--red);border-radius:6px;padding:2px 8px;font-weight:700;font-size:12px;letter-spacing:.06em}
+.tnote{margin-top:10px;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:14px;max-width:440px}
+.place{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:44px;font-weight:900;color:var(--olv);line-height:1;margin:6px 0}
+.stand{list-style:none;padding:0;margin:12px auto 0;max-width:340px;text-align:left}
+.stand li{display:flex;gap:10px;padding:5px 10px;border-top:1px solid var(--line);font-size:15px} .stand li span{width:44px;font-family:'IBM Plex Mono',monospace;color:var(--dim)}
+.stand li.me{background:#efe9d3;font-weight:700} .stand li.g1 span{color:#b08900} .stand li.g2 span{color:#7d8790} .stand li.g3 span{color:#a0602a}
+.nextbox{margin-top:12px;padding:12px 16px;border:2px solid var(--olv);border-radius:10px;background:#f6f2e2}
 .helpbtn{border:1.5px solid var(--line);background:transparent;color:var(--paper);border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer;margin-left:6px}
 @media (max-width:720px){.rules2{grid-template-columns:1fr}}
 @media (max-width:1050px){.wrap{grid-template-columns:1fr} aside{max-height:none;min-height:0}}
@@ -76,7 +85,7 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 <script src="/common.js"></script>
 <script>
 const app = document.getElementById("app");
-let ws = null, code = "", myName = "", state = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
+let ws = null, code = "", myName = "", state = null, tour = null, held = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
 
 function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
@@ -109,7 +118,12 @@ function connect() {
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.t === "you") { store("insub-sid-" + code, m.sid); myName = m.name; }
-    else if (m.t === "state") { state = m.game; record = m.record; myName = m.name; reconcile(); render(); }
+    else if (m.t === "state") {
+      // a finished game stays on screen until the student clicks through to the next tournament match
+      if (state && state.phase === "over" && m.game && m.game.id !== state.id && !held) held = state;
+      if (held && (!m.game || !m.tour)) held = null;
+      state = m.game; record = m.record; tour = m.tour; myName = m.name; reconcile(); render();
+    }
     else if (m.t === "error") { if (m.fatal) { fatal = m.msg; me.onclose = null; me.close(); showJoin(m.msg); } }
   };
   ws.onclose = () => {
@@ -134,13 +148,46 @@ function pick(c) {
   send({ t: "pick", round: g.round, level: g.level, card: c }); render();
 }
 
+// tournament helpers
+function tourBar() {
+  const T = tour; if (!T || T.status !== "running" || T.place) return "";
+  const where = T.lo ? `Round ${T.round} of ${T.rounds} · Playing for <b style="font-size:17px">${placeLabel(T.lo, T.hi)}</b>` : "";
+  return `<div class="tourbar"><b>TOURNAMENT</b><span>${where}</span>${T.rematch ? '<span class="rm">TIEBREAKER REMATCH</span>' : ""}<span style="flex:1"></span><span>First to ${T.target}</span></div>`;
+}
+function standingsHTML(T) {
+  return `<ol class="stand">${T.standings.map(x => `<li class="${x.name === myName && x.place === T.place ? "me " : ""}g${x.place}"><span>${ord(x.place)}</span>${esc(x.name)}${x.out ? ' <i class="muted">(left)</i>' : ""}</li>`).join("")}</ol>`;
+}
+function tourNote() { // what's next, shown under a finished game or on the waiting screen
+  const T = tour; if (!T) return "";
+  if (T.status === "done") return `<div class="tnote"><div class="kick2">TOURNAMENT OVER</div><div class="place">${ord(T.place)} PLACE</div>out of ${T.n} students${T.place === 1 ? ". Champion!" : "."}${standingsHTML(T)}</div>`;
+  if (T.place) return `<div class="tnote"><div class="kick2">YOUR FINAL PLACE</div><div class="place">${ord(T.place)} OF ${T.n}</div>The rest of the tournament is still playing. Final standings appear here when it ends.</div>`;
+  if (T.bye) return `<div class="tnote"><b>Bye this round.</b> You move up automatically. Waiting for the other matches to finish<span class="dots"></span></div>`;
+  if (T.waiting) return `<div class="tnote">Next up: Round ${T.round} for <b>${placeLabel(T.lo, T.hi)}</b>. Waiting for the other matches in your group to finish<span class="dots"></span></div>`;
+  return "";
+}
+
 function render() {
   if (!code) return;
   document.getElementById("who").innerHTML = `Class <b>${esc(code.toUpperCase())}</b> · ${esc(myName)}${record ? ` · record ${record.wins}–${record.games - record.wins}` : ""} <button class="helpbtn" id="rulesBtn">Who beats who?</button><button class="btn" id="out" style="margin-left:6px">Switch class</button>`;
   document.getElementById("out").onclick = () => showJoin("");
   document.getElementById("rulesBtn").onclick = () => { rulesOpen = true; render(); };
   document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
+  if (held) {
+    const T = tour, nxt = state;
+    const opp = nxt ? nxt.names[1 - nxt.me] : "";
+    renderGame(held, `<div class="nextbox"><div><b>${T && T.rematch ? "It's a tie, so you play a tiebreaker rematch" : "Your next match is ready"}</b>${T && T.lo ? ` · for ${placeLabel(T.lo, T.hi)}` : ""}</div>
+      <button class="go" id="nextMatch" style="margin-top:8px">Play ${esc(opp)} →</button></div>`);
+    document.getElementById("nextMatch").onclick = () => { held = null; render(); };
+    return;
+  }
   const g = state;
+  if (!g && tour) {
+    const T = tour;
+    app.innerHTML = `${tourBar()}<div class="panel wait"><div class="kick2">TOURNAMENT · ${esc(myName).toUpperCase()}</div>
+      <h2>${T.status === "done" ? "FINAL STANDINGS" : T.place ? "YOU'RE PLACED" : T.bye ? "BYE THIS ROUND" : "STAND BY"}</h2>${tourNote() || `<p>Your first match is being set up<span class="dots"></span></p>`}</div>`;
+    bindRules(0);
+    return;
+  }
   if (!g) {
     app.innerHTML = `<div class="panel wait"><div class="kick2">YOU'RE IN, ${esc(myName).toUpperCase()}</div><h2>AWAITING ORDERS<span class="dots"></span></h2>
       <p>Your teacher will pair you with an opponent. Keep this page open.</p>
@@ -148,6 +195,9 @@ function render() {
     bindRules(0);
     return;
   }
+  renderGame(g, "");
+}
+function renderGame(g, extra) {
   const me = g.me, opp = 1 - me, names = g.names;
   const pending = myPick && myPick.round === g.round && myPick.level === g.level;
   const myHand = g.hand.filter((c, k, arr) => !(pending && c === myPick.card && arr.indexOf(c) === k));
@@ -157,7 +207,7 @@ function render() {
     const handHTML = mine ? myHand.map(c => cardImg(cardSrc(i, c), "sm" + (canPick ? " pick" : ""), canPick ? `data-c="${c}" title="Play the ${rank(c)}"` : `title="${rank(c)}"`)).join("")
       : (g.oppHand ? g.oppHand.map(c => cardImg(cardSrc(i, c), "sm")).join("") : Array(g.handN[i] - (g.picked[i] && !g.plays ? 0 : 0)).fill(0).map(() => cardImg(backSrc(i), "sm")).join(""));
     return `<div class="nm ${ARMY[i]}">${esc(names[i]).toUpperCase()}${mine ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${ARMY[i].toUpperCase()} ARMY</div>
-      <div class="tag ${ARMY[i]}"><span>${g.score[i]}</span><small>POINTS</small></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 10)}%"></div></div>
+      <div class="tag ${ARMY[i]}"><span>${g.score[i]}</span><small>POINTS</small></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / (g.target || 10))}%"></div></div>
       <div class="lbl">${mine ? "YOUR HAND" : "HAND"}</div><div class="hand">${handHTML || '<i class="muted">empty</i>'}</div>
       <div class="counts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div>
       ${mine && g.army ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}`;
@@ -180,9 +230,9 @@ function render() {
   if (choosing) mid = `<div class="prompt">${picked(me) ? `Waiting for ${esc(names[opp])}…` : tag + (g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
   if (g.phase === "siege-reveal") { const [h, s] = tieText(g.tie); mid = `<div class="banner">${h}</div><div class="sub">${s}</div>`; }
   if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="muted small" style="margin-top:8px">Next round starting…</div>` : "");
-  if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div><p class="muted">Your teacher will start your next game.</p>`; }
+  if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   const sides = me === 0 ? [0, 1] : [0, 1]; // Cobalt always on the left
-  app.innerHTML = `<div class="wrap"><section class="panel board"><div class="side" id="side0">${side(0)}</div>
+  app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel board"><div class="side" id="side0">${side(0)}</div>
     <div id="center"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="duel">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>${mid}</div>
     <div class="side" id="side1">${side(1)}</div></section>
     <aside class="panel"><h2>BATTLE LOG</h2>${logHTML(g.log, names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
@@ -235,7 +285,7 @@ function rulesHTML(me) {
         <ul><li>Against anyone else, Special Ops lose. Lieutenants, Sergeants and Corporals beat them all.</li><li>Between themselves: Sniper beats Spy, Spy beats Saboteur.</li></ul></div>
       <div class="rbox"><h3>POINTS</h3><ul>
         <li><b>1</b> for a normal win</li><li><b>2</b> for an upset</li><li><b>2</b> for a winning Corporal (underdog)</li>
-        <li><b>2</b> for winning a siege (same rank played), <b>3</b> for reinforcements (tied again)</li><li>First to <b>10</b> wins</li></ul>
+        <li><b>2</b> for winning a siege (same rank played), <b>3</b> for reinforcements (tied again)</li><li>First to <b>${(state && state.target) || 10}</b> wins</li></ul>
         <h3 style="margin-top:12px">CHECK A MATCHUP</h3>
         <div class="check"><select id="chkA" aria-label="First card">${opts(chk[0])}</select><span>vs</span><select id="chkB" aria-label="Second card">${opts(chk[1])}</select></div>
         <div class="verdict" id="verdict">${verdict(chk[0], chk[1])}</div></div>
