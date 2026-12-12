@@ -3,6 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createGame, startRound, pickCard, bothPicked, reveal, toSiege, endGame, winnerOf, viewFor, teacherView, emptyStats } from "./rules.js";
 
 const CODE_RE = /^[a-z0-9]{4,8}$/;
+const GUEST_ROOM = "guests"; // a reserved room where special guests log in with a username and password
 
 export default {
   async fetch(request, env) {
@@ -28,6 +29,13 @@ function sameText(a, b) { // compare without leaking length/timing much
   for (let i = 0; i < Math.max(a.length, b.length); i++) d |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return d === 0;
 }
+// guest passwords are stored only as salted PBKDF2 hashes
+async function hashPw(pw, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pw)), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 5000 }, key, 256);
+  return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function acctKey(u) { return cleanName(u).toLowerCase(); }
 function fresh(code) { return { created: false, code, students: {}, games: {}, history: [], stats: emptyStats(), settings: { armyView: false }, tour: null, createdAt: Date.now() }; }
 
 export class Classroom extends DurableObject {
@@ -38,6 +46,7 @@ export class Classroom extends DurableObject {
       this.s = (await ctx.storage.get("s")) || null;
       if (this.s && !this.s.settings) this.s.settings = { armyView: false }; // classes made before settings existed
       if (this.s && this.s.tour === undefined) this.s.tour = null;
+      if (this.s && this.s.code === GUEST_ROOM && !this.s.accounts) this.s.accounts = {};
     });
   }
   async save() { await this.ctx.storage.put("s", this.s); }
@@ -47,6 +56,7 @@ export class Classroom extends DurableObject {
     const role = url.pathname.endsWith("/teacher") ? "teacher" : "student";
     const code = (url.searchParams.get("class") || "").toLowerCase();
     if (!this.s) this.s = fresh(code);
+    if (this.s.code === GUEST_ROOM && !this.s.accounts) this.s.accounts = {};
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server, [role]);
@@ -67,11 +77,39 @@ export class Classroom extends DurableObject {
       this.send(ws, { t: "error", msg: "Something went wrong on the server." });
     }
   }
-  async webSocketClose(ws) { try { ws.close(); } catch {} this.broadcast(); }
+  async webSocketClose(ws) {
+    try { ws.close(); } catch {}
+    if (this.isGuestRoom()) { // a guest who leaves stops waiting for a game
+      const a = ws.deserializeAttachment() || {}, st = a.sid && this.s.students[a.sid];
+      if (st && st.queued && !this.onlineSids().has(st.sid)) { st.queued = null; await this.save(); }
+    }
+    this.broadcast();
+  }
+  isGuestRoom() { return !!(this.s && this.s.code === GUEST_ROOM); }
   async webSocketError(ws) { this.broadcast(); }
 
   async onStudent(ws, a, m) {
     const s = this.s;
+    if (m.t === "join" && this.isGuestRoom()) {
+      if (!s.created || !Object.keys(s.accounts).length) { this.send(ws, { t: "error", fatal: true, msg: "The special guests room isn't open yet." }); return; }
+      const acct = s.accounts[acctKey(m.user)];
+      const ok = acct && sameText(await hashPw(m.pw || "", acct.salt), acct.hash);
+      if (!ok) {
+        a.fails = (a.fails || 0) + 1; ws.serializeAttachment(a);
+        this.send(ws, { t: "error", fatal: true, msg: "That username and password don't match." });
+        if (a.fails >= 6) { try { ws.close(1008, "too many tries"); } catch {} }
+        return;
+      }
+      const key = acctKey(m.user);
+      let st = Object.values(s.students).find(x => x.account === key);
+      if (!st) { const sid = rid(12); st = s.students[sid] = { sid, name: acct.name, account: key, locked: true, gameId: null, games: 0, wins: 0, joinedAt: Date.now() }; }
+      st.name = acct.name;
+      const old = st.gameId && s.games[st.gameId];
+      if (!old || old.phase === "over") st.gameId = null; // logging in starts on the menu, unless a game is still going
+      a.sid = st.sid; ws.serializeAttachment(a);
+      this.send(ws, { t: "you", sid: st.sid, name: st.name, guest: true });
+      await this.save(); this.broadcast(); return;
+    }
     if (m.t === "join") {
       if (!s.created) { this.send(ws, { t: "error", fatal: true, msg: "There's no class with that code. Check the code with your teacher." }); return; }
       let st = typeof m.sid === "string" ? s.students[m.sid] : null;
@@ -87,6 +125,13 @@ export class Classroom extends DurableObject {
       await this.save(); this.broadcast(); return;
     }
     const st = a.sid && s.students[a.sid]; if (!st) return;
+    if (this.isGuestRoom() && (m.t === "queue" || m.t === "unqueue" || m.t === "home")) {
+      const cur = st.gameId && s.games[st.gameId], free = !cur || cur.phase === "over";
+      if (m.t === "home" && free) { st.gameId = null; st.queued = null; }
+      else if (m.t === "unqueue") st.queued = null;
+      else if (m.t === "queue" && free) { st.gameId = null; st.queued = st.queued || Date.now(); this.matchmake(); }
+      await this.save(); this.broadcast(); return;
+    }
     const g = st.gameId && s.games[st.gameId]; if (!g) return;
     const i = g.sids.indexOf(st.sid); if (i < 0) return;
     if (m.t === "pick") {
@@ -140,6 +185,28 @@ export class Classroom extends DurableObject {
       delete s.students[m.sid];
       for (const w of this.ctx.getWebSockets("student")) { const x = w.deserializeAttachment(); if (x && x.sid === m.sid) { this.send(w, { t: "error", fatal: true, msg: "Your teacher removed you from the class." }); try { w.close(1000, "removed"); } catch {} } }
       this.cleanupGames();
+    } else if ((m.t === "gadd" || m.t === "gpw" || m.t === "gdel") && this.isGuestRoom()) {
+      const key = acctKey(m.user), name = cleanName(m.user);
+      if (!key) { this.send(ws, { t: "error", msg: "Type a username." }); return; }
+      if (m.t === "gdel") {
+        if (!s.accounts[key]) return;
+        delete s.accounts[key];
+        for (const st of Object.values(s.students).filter(x => x.account === key)) {
+          const g = st.gameId && s.games[st.gameId];
+          if (g && g.phase !== "over") { endGame(g, "teacher"); this.finish(g); }
+          delete s.students[st.sid];
+          for (const w of this.ctx.getWebSockets("student")) { const x = w.deserializeAttachment(); if (x && x.sid === st.sid) { this.send(w, { t: "error", fatal: true, msg: "This guest login was removed." }); try { w.close(1000, "removed"); } catch {} } }
+        }
+        this.cleanupGames();
+      } else {
+        const pw = String(m.pw || "");
+        if (pw.length < 4 || pw.length > 40) { this.send(ws, { t: "error", msg: "Passwords need 4 to 40 characters." }); return; }
+        if (m.t === "gadd" && s.accounts[key]) { this.send(ws, { t: "error", msg: "That username is already taken." }); return; }
+        if (m.t === "gpw" && !s.accounts[key]) return;
+        if (m.t === "gadd" && Object.keys(s.accounts).length >= 40) { this.send(ws, { t: "error", msg: "That's the most guest logins this room can hold." }); return; }
+        const salt = rid(16);
+        s.accounts[key] = { name: m.t === "gadd" ? name : s.accounts[key].name, salt, hash: await hashPw(pw, salt), createdAt: Date.now() };
+      }
     } else if (m.t === "tstart") {
       if (s.tour && s.tour.status === "running") { this.send(ws, { t: "error", msg: "A tournament is already running." }); return; }
       const err = this.startTour([5, 7, 10].includes(m.target) ? m.target : 10);
@@ -281,6 +348,17 @@ export class Classroom extends DurableObject {
     const T = this.s.tour;
     return Object.entries(T.places).sort((a, b) => a[1] - b[1]).map(([sid, place]) => ({ name: T.names[sid], place, out: !!T.out[sid] }));
   }
+  matchmake() { // pair the two guests who have been waiting longest
+    const online = this.onlineSids();
+    const q = Object.values(this.s.students).filter(x => x.queued && online.has(x.sid) && !this.busy(x)).sort((a, b) => a.queued - b.queued);
+    for (let k = 0; k + 1 < q.length; k += 2) { q[k].queued = null; q[k + 1].queued = null; this.pairUp(q[k], q[k + 1]); }
+  }
+  lobbyFor(st, online) {
+    if (!this.isGuestRoom()) return null;
+    const others = Object.values(this.s.students).filter(x => x.sid !== st.sid && online.has(x.sid))
+      .map(x => ({ name: x.name, status: this.busy(x) ? "playing a game" : x.queued ? "looking for a game" : "on the menu" }));
+    return { queued: !!st.queued, others };
+  }
   onlineSids() {
     const set = new Set();
     for (const w of this.ctx.getWebSockets("student")) { const x = w.deserializeAttachment(); if (x && x.sid) set.add(x.sid); }
@@ -288,8 +366,12 @@ export class Classroom extends DurableObject {
   }
   teacherSnapshot() {
     const s = this.s, online = this.onlineSids();
-    return { t: "class", code: s.code,
-      students: Object.values(s.students).map(x => ({ sid: x.sid, name: x.name, online: online.has(x.sid), gameId: x.gameId, busy: this.busy(x), tour: this.tourPlaying(x), games: x.games, wins: x.wins })),
+    const accounts = this.isGuestRoom() ? Object.entries(s.accounts).map(([key, x]) => {
+      const st = Object.values(s.students).find(y => y.account === key);
+      return { user: x.name, key, online: !!(st && online.has(st.sid)), games: st ? st.games : 0, wins: st ? st.wins : 0 };
+    }) : null;
+    return { t: "class", code: s.code, guestRoom: this.isGuestRoom(), accounts,
+      students: Object.values(s.students).map(x => ({ sid: x.sid, name: x.name, queued: !!x.queued, online: online.has(x.sid), gameId: x.gameId, busy: this.busy(x), tour: this.tourPlaying(x), games: x.games, wins: x.wins })),
       games: Object.values(s.games).map(g => ({ ...teacherView(g), tm: g.tm || null })), history: s.history.slice(0, 60), stats: s.stats, settings: s.settings,
       tour: s.tour ? { ...s.tour, standings: this.standings() } : null };
   }
@@ -298,11 +380,12 @@ export class Classroom extends DurableObject {
     const s = this.s; if (!s) return;
     let snap = null;
     for (const w of this.ctx.getWebSockets("teacher")) { const x = w.deserializeAttachment(); if (x && x.authed) this.send(w, snap || (snap = this.teacherSnapshot())); }
+    const online = this.onlineSids(), army = !!(s.settings && s.settings.armyView) || this.isGuestRoom();
     for (const w of this.ctx.getWebSockets("student")) {
       const x = w.deserializeAttachment(); if (!x || !x.sid) continue;
       const st = s.students[x.sid]; if (!st) continue;
       const g = st.gameId && s.games[st.gameId];
-      this.send(w, { t: "state", name: st.name, game: g ? viewFor(g, g.sids.indexOf(st.sid), { army: !!(s.settings && s.settings.armyView) }) : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid) });
+      this.send(w, { t: "state", name: st.name, game: g ? viewFor(g, g.sids.indexOf(st.sid), { army }) : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid), lobby: this.lobbyFor(st, online) });
     }
   }
 }
