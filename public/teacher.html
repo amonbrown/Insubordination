@@ -129,7 +129,12 @@ function showLogin(err) {
     <p><button class="go" id="create" style="width:100%;margin-top:12px">Create a new class</button></p>
     <div class="or">or reopen a class you already made</div>
     <div class="row"><input class="txt code" id="code" maxlength="8" placeholder="CODE" value="${esc(sl("insub-tcode").toUpperCase())}"><button class="go alt" id="open">Open</button></div>
-    <p class="muted small">Your class stays saved, so you can reopen it any day with the same code.</p></div>`;
+    <p class="muted small">Your class stays saved, so you can reopen it any day with the same code.</p>
+    <div class="or">special guests</div>
+    <p><button class="go alt" id="guests" style="width:100%">★ Open the special guests room</button></p>
+    <p class="muted small">Make usernames and passwords for guests, like family, and watch their games.</p></div>`;
+  if (location.hash === "#guests") document.getElementById("guests").style.outline = "3px solid #c9a227";
+  document.getElementById("guests").onclick = () => { if (!P()) return showLogin("Type your password first."); start("guests", P(), true); };
   const P = () => document.getElementById("pw").value;
   document.getElementById("create").onclick = () => { if (!P()) return showLogin("Type your password first."); start(genCode(), P(), true); };
   document.getElementById("open").onclick = () => { const c = document.getElementById("code").value.trim().toLowerCase(); if (!/^[a-z0-9]{4,8}$/.test(c)) return showLogin("Class codes are 4–8 letters or numbers."); if (!P()) return showLogin("Type your password first."); start(c, P(), false); };
@@ -205,6 +210,21 @@ function watchHTML(S) {
       <aside class="panel wlog"><h2>BATTLE LOG</h2>${logHTML(g.log, n) || '<div class="muted">Battle reports appear here.</div>'}</aside></div></div>`;
 }
 
+function guestPanel(S) {
+  const rows = (S.accounts || []).map(a => `<tr><td><b>${esc(a.user)}</b></td><td>${a.online ? '<span class="pill play">online</span>' : '<span class="pill">offline</span>'}</td>
+    <td>${a.wins}–${a.games - a.wins}</td><td style="text-align:right;white-space:nowrap"><button class="lnk" data-gpw="${esc(a.user)}">New password</button> <button class="lnk" data-gdel="${esc(a.user)}" style="color:#a33">Remove</button></td></tr>`).join("");
+  const waiting = S.students.filter(s => s.queued && s.online).map(s => esc(s.name));
+  return `<section class="panel box tourbox"><h2>SPECIAL GUESTS <span class="n">${(S.accounts || []).length} LOGIN${(S.accounts || []).length === 1 ? "" : "S"}</span></h2>
+    <p>Guests click <b>★ Special guests</b> on the student sign-in page and log in with a username and password you make here. They can match up with each other on their own. Every guest sees <b>How to play</b>, <b>Who beats who</b> and <b>View my army</b>.</p>
+    <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
+      <input class="txt" id="gUser" maxlength="20" placeholder="Username (like Mom)" style="width:200px">
+      <input class="txt" id="gPw" maxlength="40" placeholder="Password (4+ characters)" style="width:220px">
+      <button class="go" id="gAdd">Add guest</button></div>
+    ${rows ? `<table style="margin-top:12px"><tr><th>Username</th><th>Status</th><th>Record</th><th></th></tr>${rows}</table>` : `<p class="muted small" style="margin-top:10px">No guest logins yet.</p>`}
+    ${waiting.length ? `<p class="muted small" style="margin-top:8px">Looking for a game: ${waiting.join(", ")}</p>` : ""}
+    <p class="muted small" style="margin-top:8px">Tip: on the student page, <b>Shift-click</b> the Special guests button to come straight here.</p></section>`;
+}
+
 function tourPanel(S) {
   const T = S.tour;
   if (!T) {
@@ -278,15 +298,19 @@ function render() {
     .map(s => `<tr><td>${esc(s.name)}</td><td>${s.wins}</td><td>${s.games - s.wins}</td><td>${pct(s.wins, s.games)}%</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No finished games yet.</td></tr>`;
   const hist = S.history.map(h => `<tr><td>${new Date(h.endedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</td><td><b class="c">${esc(h.names[0])}</b> vs <b class="j">${esc(h.names[1])}</b></td><td>${h.score[0]}–${h.score[1]}${h.tour ? ' <span class="pill tour">T</span>' : ""}</td><td>${h.winner < 0 ? "Tie" : esc(h.names[h.winner])}</td><td>${h.rounds}</td><td>${{ ten: "Reached the goal", out: "Out of cards", siege: "Siege unfinished", teacher: "Ended by you" }[h.why] || ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Finished games appear here.</td></tr>`;
   app.innerHTML = `
-  <section class="panel top"><div><div class="kick2">CLASS CODE</div><div class="bigcode">${esc(S.code.toUpperCase())}</div></div>
+  <section class="panel top">${S.guestRoom
+    ? `<div><div class="kick2">ROOM</div><div class="bigcode" style="font-size:40px">★ SPECIAL GUESTS</div></div>
+    <div class="joinhint">Guests go to <b>${esc(location.host)}</b>, click <b>★ Special guests</b><br>and log in with the username and password you give them.</div>
+    <div style="flex:1"></div>`
+    : `<div><div class="kick2">CLASS CODE</div><div class="bigcode">${esc(S.code.toUpperCase())}</div></div>
     <div class="joinhint">Students go to <b>${esc(location.host)}</b><br>and enter this code with their first name.</div>
     <div style="flex:1"></div>
-    <label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>
+    <label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>`}
     <button class="go alt" id="leave">Switch class</button></section>
   ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
-  ${tourPanel(S)}
+  ${S.guestRoom ? guestPanel(S) : tourPanel(S)}
   <div class="grid">
-    <section class="panel box"><h2>STUDENTS <span class="n">${students.filter(s => s.online).length} ONLINE · ${students.length} TOTAL</span></h2>
+    <section class="panel box"><h2>${S.guestRoom ? "GUESTS" : "STUDENTS"} <span class="n">${students.filter(s => s.online).length} ONLINE · ${students.length} TOTAL</span></h2>
       <div class="actions"><button class="go" id="pair" ${sel.size === 2 ? "" : "disabled"}>Pair selected (${sel.size}/2)</button><button class="go alt" id="auto" ${freeOnline >= 2 ? "" : "disabled"}>Auto-pair everyone waiting</button></div>
       <p class="muted small">Tick two students, then Pair. Auto-pair matches everyone online who isn't in a game.</p>
       ${roster}</section>
@@ -340,6 +364,10 @@ function render() {
     on("wEnd", () => { if (confirm("End this game now?")) send({ t: "end", gid: watching }); });
   } else document.body.style.overflow = "";
   app.querySelectorAll("[data-watch]").forEach(b => b.onclick = e => { if (e.target.closest("[data-end]")) return; e.stopPropagation(); watching = b.dataset.watch; watchScroll = 0; render(); });
+  const ga = document.getElementById("gAdd");
+  if (ga) ga.onclick = () => { const u = document.getElementById("gUser").value.trim(), p = document.getElementById("gPw").value; if (!u || p.length < 4) { msg = "Type a username and a password of at least 4 characters."; render(); setTimeout(() => { msg = ""; render(); }, 3500); return; } send({ t: "gadd", user: u, pw: p }); };
+  app.querySelectorAll("[data-gdel]").forEach(b => b.onclick = () => { if (confirm(`Remove the guest login "${b.dataset.gdel}"?`)) send({ t: "gdel", user: b.dataset.gdel }); });
+  app.querySelectorAll("[data-gpw]").forEach(b => b.onclick = () => { const p = prompt(`New password for ${b.dataset.gpw} (4+ characters):`); if (p) send({ t: "gpw", user: b.dataset.gpw, pw: p }); });
   const tt = document.getElementById("tTarget"); if (tt) tt.onchange = () => { tTarget = +tt.value; };
   on("tStart", () => { const n = S.students.filter(s => s.online && !s.busy).length; if (confirm(`Start a tournament with ${n} students, games to ${tTarget} points?`)) send({ t: "tstart", target: tTarget }); });
   on("tCancel", () => { if (confirm("Cancel the tournament? Any tournament games still running will end.")) send({ t: "tcancel" }); });

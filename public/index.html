@@ -74,6 +74,20 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 .stand li{display:flex;gap:10px;padding:5px 10px;border-top:1px solid var(--line);font-size:15px} .stand li span{width:44px;font-family:'IBM Plex Mono',monospace;color:var(--dim)}
 .stand li.me{background:#efe9d3;font-weight:700} .stand li.g1 span{color:#b08900} .stand li.g2 span{color:#7d8790} .stand li.g3 span{color:#a0602a}
 .nextbox{margin-top:12px;padding:12px 16px;border:2px solid var(--olv);border-radius:10px;background:#f6f2e2}
+.guestbtn{width:100%;margin-top:14px;border:1.5px dashed var(--line);background:transparent;color:var(--olv);border-radius:9px;padding:11px;font-size:15px;font-weight:700;cursor:pointer}
+.guestbtn:hover{background:#efe9d3}
+.gmenu{max-width:760px;margin:0 auto;text-align:center}
+.gmenu h2{margin-bottom:4px}
+.gbtns{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 8px}
+.gbtns button{font-size:20px;padding:22px 14px;border-radius:12px;cursor:pointer;font-weight:700;border:2px solid var(--olv);background:#fff;color:var(--olv)}
+.gbtns button.big{grid-column:1/-1;background:var(--olv);color:var(--paper);font-size:26px;padding:26px}
+.gbtns button:hover{filter:brightness(1.05)}
+.gbtns small{display:block;font-size:14px;font-weight:400;margin-top:4px;opacity:.85}
+.who-here{font-size:15px;color:var(--dim);margin-top:10px}
+.howto{font-size:18px;line-height:1.55}
+.howto ol{padding-left:24px} .howto li{margin:6px 0}
+.howto .surp{display:flex;align-items:center;gap:10px;margin:8px 0}
+.howto .surp img{width:44px;border-radius:4px}
 .helpbtn{border:1.5px solid var(--line);background:transparent;color:var(--paper);border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer;margin-left:6px}
 @media (max-width:720px){.rules2{grid-template-columns:1fr}}
 @media (max-width:1050px){.wrap{grid-template-columns:1fr} aside{max-height:none;min-height:0}}
@@ -85,7 +99,7 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 <script src="/common.js"></script>
 <script>
 const app = document.getElementById("app");
-let ws = null, code = "", myName = "", state = null, tour = null, held = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
+let guest = null, howOpen = false, galleryOpen = false, lobby = null, ws = null, code = "", myName = "", state = null, tour = null, held = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
 
 function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
@@ -98,7 +112,9 @@ function showJoin(msg) {
     <label class="f" for="name">Your first name</label><input class="txt" id="name" maxlength="20" autocomplete="off" value="${esc(load("insub-name"))}">
     ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
     <p><button class="go" id="joinBtn" style="width:100%;margin-top:10px">Join</button></p>
-    <p class="muted small">Use your first name or a nickname only. <a href="/practice.html" target="_blank">Practice against the computer</a></p></div>`;
+    <p class="muted small">Use your first name or a nickname only. <a href="/practice.html" target="_blank">Practice against the computer</a></p>
+    <button class="guestbtn" id="guestBtn" title="Special guests: log in with the username and password you were given">★ Special guests</button></div>`;
+  document.getElementById("guestBtn").onclick = e => { if (e.shiftKey || e.altKey) { location.href = "/teacher.html#guests"; return; } showGuestLogin(""); };
   const go = () => {
     const c = document.getElementById("code").value.trim().toLowerCase(), n = document.getElementById("name").value.trim();
     if (!/^[a-z0-9]{4,8}$/.test(c)) return showJoin("Class codes are 4–8 letters or numbers.");
@@ -110,21 +126,99 @@ function showJoin(msg) {
   app.querySelectorAll("input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go(); });
 }
 
+// ----- special guests -----
+function showGuestLogin(msg) {
+  ws && (ws.onclose = null, ws.close()); ws = null; state = null; guest = null; code = ""; lobby = null;
+  try { sessionStorage.removeItem("insub-guest"); } catch (e) {}
+  document.getElementById("who").textContent = ""; document.getElementById("net").innerHTML = "";
+  app.innerHTML = `<div class="panel join"><div class="kick2">SPECIAL GUESTS</div><h2>WELCOME!</h2>
+    <label class="f" for="gu">Username</label><input class="txt" id="gu" maxlength="20" autocomplete="username">
+    <label class="f" for="gp">Password</label><input class="txt" id="gp" type="password" maxlength="40" autocomplete="current-password">
+    ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
+    <p><button class="go" id="gGo" style="width:100%;margin-top:10px">Enter</button></p>
+    <p class="muted small"><a href="#" id="gBack">← Back to the class sign-in</a></p></div>`;
+  const go = () => {
+    const u = document.getElementById("gu").value.trim(), p = document.getElementById("gp").value;
+    if (!u || !p) return showGuestLogin("Type your username and password.");
+    guest = { user: u, pw: p }; try { sessionStorage.setItem("insub-guest", JSON.stringify(guest)); } catch (e) {}
+    code = "guests"; myName = u; fatal = ""; connect();
+  };
+  document.getElementById("gGo").onclick = go;
+  document.getElementById("gBack").onclick = e => { e.preventDefault(); showJoin(""); };
+  app.querySelectorAll("input").forEach(i => i.onkeydown = e => { if (e.key === "Enter") go(); });
+  document.getElementById("gu").focus();
+}
+function guestMenu() {
+  const L = lobby || { queued: false, others: [] };
+  const others = L.others.length ? `Also here: ${L.others.map(o => `<b>${esc(o.name)}</b> (${o.status})`).join(", ")}` : "Nobody else is logged in right now.";
+  app.innerHTML = `<div class="panel wait gmenu"><div class="kick2">SPECIAL GUEST</div><h2>WELCOME, ${esc(myName).toUpperCase()}</h2>
+    ${record && record.games ? `<p class="muted">Your record: ${record.wins} win${record.wins === 1 ? "" : "s"}, ${record.games - record.wins} loss${record.games - record.wins === 1 ? "" : "es"}</p>` : ""}
+    <div class="gbtns">
+      ${L.queued ? `<button class="big" id="gCancel">Looking for an opponent<span class="dots"></span><small>Click to stop looking</small></button>`
+                 : `<button class="big" id="gPlay">▶ Play a game<small>We'll match you with another guest</small></button>`}
+      <button id="gHow">How to play<small>The rules, step by step</small></button>
+      <button id="gWho">Who beats who<small>Which card wins</small></button>
+      <button id="gArmy" style="grid-column:1/-1">View my army<small>All 22 cards in your deck</small></button>
+    </div>
+    <p class="who-here">${others}</p></div>`;
+  const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+  on("gPlay", () => send({ t: "queue" })); on("gCancel", () => send({ t: "unqueue" }));
+  on("gHow", () => { howOpen = true; render(); }); on("gWho", () => { rulesOpen = true; render(); });
+  on("gArmy", () => { galleryOpen = true; render(); });
+  bindRules(0); bindHow(); bindGallery();
+}
+function howHTML() {
+  const img = r => `<img src="${cardSrc(0, r)}" alt="${rank(r)}">`;
+  return `<div class="overlay" id="howOv"><div class="panel army howto" role="dialog" aria-label="How to play">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kick2">QUICK START</div><h2>HOW TO PLAY</h2></div><button class="go" id="howClose">Close</button></div>
+    <p><b>The goal:</b> be the first player to score <b>10 points</b>.</p>
+    <ol>
+      <li>You always hold <b>3 cards</b>. Each card is a military rank.</li>
+      <li>Each turn, you and your opponent each <b>click one card</b> to play it. Neither of you can see the other's choice.</li>
+      <li>Both cards flip over at the same time. <b>The higher rank wins</b> and scores 1 point.</li>
+      <li>You draw a new card automatically, so you always have 3.</li>
+    </ol>
+    <p><b>Ranks, highest to lowest:</b> Commander, Marshal, General, Colonel, Captain, Lieutenant, Sergeant, Corporal, then the three Special Ops cards: Sniper, Spy, Saboteur.</p>
+    <p style="margin-bottom:4px"><b>Three surprises,</b> each worth 2 points:</p>
+    <div class="surp">${img(2)}${img(1)}<span>A <b>Spy</b> or <b>Saboteur</b> beats the Commander, Marshal or General.</span></div>
+    <div class="surp">${img(3)}<span>A <b>Sniper</b> beats the Colonel or Captain.</span></div>
+    <div class="surp">${img(4)}<span>A <b>Corporal</b> that wins scores 2 (the underdog).</span></div>
+    <p><b>Same card on both sides?</b> That's a <b>siege</b>. Each side puts 2 cards face down and plays again. The winner scores 2 points, or 3 if it ties again.</p>
+    <p class="muted">Not sure who wins? Click <b>Who beats who</b> any time.</p>
+  </div></div>`;
+}
+function bindHow() {
+  if (!howOpen) return;
+  app.insertAdjacentHTML("beforeend", howHTML());
+  const close = () => { howOpen = false; render(); };
+  document.getElementById("howClose").onclick = close;
+  const ov = document.getElementById("howOv"); ov.onclick = e => { if (e.target === ov) close(); };
+}
+function bindGallery() { // the whole army outside a game: every card in full color
+  if (!galleryOpen) return;
+  const full = {}; for (let r = 1; r <= 11; r++) full[r] = 2;
+  app.insertAdjacentHTML("beforeend", armyHTML({ me: 0, army: full }, []).replace("WHO'S LEFT TO DRAW", "YOUR 22 CARDS")
+    .replace(/<div class="key">[\s\S]*?<\/div>/, `<div class="key"><span>Two of each rank. In a game, cards you've used turn gray, and you'll play as either the blue Cobalt army or the green Jade army.</span></div>`));
+  const close = () => { galleryOpen = false; render(); };
+  document.getElementById("armyClose").onclick = close;
+  const ov = document.getElementById("armyOv"); ov.onclick = e => { if (e.target === ov) close(); };
+}
+
 function connect() {
   clearTimeout(timers.retry);
   try { ws = new WebSocket(wsURL("student", code)); } catch (e) { return showJoin("Couldn't connect to the game server."); }
   const me = ws;
-  ws.onopen = () => { retry = 0; connected = true; me.send(JSON.stringify({ t: "join", name: myName, sid: load("insub-sid-" + code) })); render(); };
+  ws.onopen = () => { retry = 0; connected = true; me.send(JSON.stringify(guest ? { t: "join", user: guest.user, pw: guest.pw } : { t: "join", name: myName, sid: load("insub-sid-" + code) })); render(); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-    if (m.t === "you") { store("insub-sid-" + code, m.sid); myName = m.name; store("insub-name", m.name); }
+    if (m.t === "you") { myName = m.name; if (!guest) { store("insub-sid-" + code, m.sid); store("insub-name", m.name); } }
     else if (m.t === "state") {
       // a finished game stays on screen until the student clicks through to the next tournament match
       if (state && state.phase === "over" && m.game && m.game.id !== state.id && !held) held = state;
       if (held && (!m.game || !m.tour)) held = null;
-      state = m.game; record = m.record; tour = m.tour; if (m.name !== myName) store("insub-name", m.name); myName = m.name; reconcile(); render();
+      state = m.game; record = m.record; tour = m.tour; lobby = m.lobby || null; if (m.name !== myName && !guest) store("insub-name", m.name); myName = m.name; reconcile(); render();
     }
-    else if (m.t === "error") { if (m.fatal) { fatal = m.msg; me.onclose = null; me.close(); showJoin(m.msg); } }
+    else if (m.t === "error") { if (m.fatal) { fatal = m.msg; me.onclose = null; me.close(); guest ? showGuestLogin(m.msg) : showJoin(m.msg); } }
   };
   ws.onclose = () => {
     if (ws !== me) return;
@@ -168,8 +262,11 @@ function tourNote() { // what's next, shown under a finished game or on the wait
 
 function render() {
   if (!code) return;
-  document.getElementById("who").innerHTML = `Class <b>${esc(code.toUpperCase())}</b> · ${esc(myName)}${record ? ` · record ${record.wins}–${record.games - record.wins}` : ""} <button class="helpbtn" id="rulesBtn">Who beats who?</button><button class="btn" id="out" style="margin-left:6px">Switch class</button>`;
-  document.getElementById("out").onclick = () => showJoin("");
+  document.getElementById("who").innerHTML = guest
+    ? `Special guest · <b>${esc(myName)}</b> <button class="helpbtn" id="howBtn">How to play</button><button class="helpbtn" id="rulesBtn">Who beats who?</button><button class="btn" id="out" style="margin-left:6px">Log out</button>`
+    : `Class <b>${esc(code.toUpperCase())}</b> · ${esc(myName)}${record ? ` · record ${record.wins}–${record.games - record.wins}` : ""} <button class="helpbtn" id="rulesBtn">Who beats who?</button><button class="btn" id="out" style="margin-left:6px">Switch class</button>`;
+  document.getElementById("out").onclick = () => guest ? showGuestLogin("") : showJoin("");
+  const hb = document.getElementById("howBtn"); if (hb) hb.onclick = () => { howOpen = true; render(); };
   document.getElementById("rulesBtn").onclick = () => { rulesOpen = true; render(); };
   document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
   if (held) {
@@ -188,6 +285,7 @@ function render() {
     bindRules(0);
     return;
   }
+  if (!g && guest) { guestMenu(); return; }
   if (!g) {
     app.innerHTML = `<div class="panel wait"><div class="kick2">YOU'RE IN, ${esc(myName).toUpperCase()}</div><h2>AWAITING ORDERS<span class="dots"></span></h2>
       <p>Your teacher will pair you with an opponent. Keep this page open.</p>
@@ -230,7 +328,7 @@ function renderGame(g, extra) {
   if (choosing) mid = `<div class="prompt">${picked(me) ? `Waiting for ${esc(names[opp])}…` : tag + (g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
   if (g.phase === "siege-reveal") { const [h, s] = tieText(g.tie); mid = `<div class="banner">${h}</div><div class="sub">${s}</div>`; }
   if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="muted small" style="margin-top:8px">Next round starting…</div>` : "");
-  if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
+  if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   const sides = me === 0 ? [0, 1] : [0, 1]; // Cobalt always on the left
   app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel board"><div class="side" id="side0">${side(0)}</div>
     <div id="center"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="duel">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>${mid}</div>
@@ -239,7 +337,8 @@ function renderGame(g, extra) {
   if (!g.army) armyOpen = false;
   if (armyOpen) app.insertAdjacentHTML("beforeend", armyHTML(g, myHand));
   app.querySelectorAll(".card.pick").forEach(e => e.onclick = () => pick(+e.dataset.c));
-  bindRules(me);
+  bindRules(me); bindHow();
+  const gh = document.getElementById("gHome"); if (gh) gh.onclick = () => send({ t: "home" });
   const ab = document.getElementById("armyBtn"); if (ab) ab.onclick = () => { armyOpen = true; render(); };
   const close = () => { armyOpen = false; render(); };
   const ov = document.getElementById("armyOv"); if (ov) ov.onclick = e => { if (e.target === ov) close(); };
@@ -303,7 +402,11 @@ function armyHTML(g, myHand) {
   </div></div>`;
 }
 
-code = load("insub-code"); myName = load("insub-name");
-if (code && myName && load("insub-sid-" + code)) { connect(); render(); } else showJoin("");
+try { guest = JSON.parse(sessionStorage.getItem("insub-guest") || "null"); } catch (e) { guest = null; }
+if (guest) { code = "guests"; myName = guest.user; connect(); render(); }
+else {
+  code = load("insub-code"); myName = load("insub-name");
+  if (code && myName && load("insub-sid-" + code)) { connect(); render(); } else showJoin("");
+}
 </script>
 </body></html>
