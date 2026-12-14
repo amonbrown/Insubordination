@@ -5,19 +5,33 @@ const SLUG = {1:"01_saboteur",2:"02_spy",3:"03_sniper",4:"04_corporal",5:"05_ser
 const ARMYINFO = {
   cobalt: { name: "Cobalt", unit: "Fleet", color: "#2B5797", style: "Steady and hard to beat" },
   jade: { name: "Jade", unit: "Jungle Rangers", color: "#2E7D6B", style: "Slows the enemy down" },
-  amber: { name: "Amber", unit: "Desert Corps", color: "#B07812", style: "Tricks and sieges" },
+  amber: { name: "Amber", unit: "Desert Corps", color: "#B85C12", style: "Tricks and sieges" },
   onyx: { name: "Onyx", unit: "Night Ops", color: "#2A2D31", style: "Hidden moves" },
   garnet: { name: "Garnet", unit: "Iron Vanguard", color: "#8E2430", style: "All-out attack" },
   amethyst: { name: "Amethyst", unit: "Storm Signal Corps", color: "#6A4C9C", style: "Steals and spies" },
   turquoise: { name: "Turquoise", unit: "Sky Wing", color: "#248FA3", style: "Strikes from above" },
   copper: { name: "Copper", unit: "Forge Engineers", color: "#A24E25", style: "Traps and repairs" },
+  slate: { name: "Slate", unit: "Stone Wall Infantry", color: "#55595E", style: "Unbreakable defense" },
+  citrine: { name: "Citrine", unit: "Sunburst Artillery", color: "#8E9010", style: "Bright, loud attacks" },
+  tourmaline: { name: "Tourmaline", unit: "Rose Brigade", color: "#C2407E", style: "Charm with thorns" },
+  sunstone: { name: "Sunstone", unit: "Dawn Medics", color: "#D46A3C", style: "Second chances" },
+  bronze: { name: "Bronze", unit: "Old Legion", color: "#6B4A2B", style: "Veterans and old tricks" },
+  gold: { name: "Gold", unit: "Royal Guard", color: "#A07A00", style: "Royal power" },
+  brass: { name: "Brass", unit: "Bugle Corps", color: "#857640", style: "Sound the call" },
+  titanium: { name: "Titanium", unit: "Armor Corps", color: "#5F7890", style: "Tough armor" },
 };
 const SPECIALS = { cobalt: ["FLAG", "HOLD"], jade: ["VINES", "SCOUT"], amber: ["MIRAGE", "SAND"], onyx: ["SWAP", "PHANTOM"],
-  garnet: ["STEAM", "BLITZ"], amethyst: ["INTERCEPT", "LIGHTNING"], turquoise: ["DIVE", "WING"], copper: ["TRAP", "FIELD"] };
+  garnet: ["STEAM", "BLITZ"], amethyst: ["INTERCEPT", "LIGHTNING"], turquoise: ["DIVE", "WING"], copper: ["TRAP", "FIELD"],
+  slate: ["LANDSLIDE", "CORNER"], citrine: ["FLARE", "SUNBURST"], tourmaline: ["THORNS", "ROSEGUARD"], sunstone: ["SUNRISE", "RESCUE"],
+  bronze: ["OLDTRICK", "VETERAN"], gold: ["KINGSGUARD", "CROWN"], brass: ["FANFARE", "REVEILLE"], titanium: ["LIGHTARMOR", "TITAN"] };
 const SNAME = { FLAG: "Flagship", HOLD: "Hold the Line", VINES: "Vines", SCOUT: "Scout", PHANTOM: "Phantom", SWAP: "Spotter", MIRAGE: "Mirage", SAND: "Sandstorm",
-  STEAM: "Steamroller", BLITZ: "Blitz", INTERCEPT: "Intercept", LIGHTNING: "Lightning Strike", TRAP: "Booby Trap", FIELD: "Field Repair", DIVE: "Dive Bomb", WING: "Wingman" };
+  STEAM: "Steamroller", BLITZ: "Blitz", INTERCEPT: "Intercept", LIGHTNING: "Lightning Strike", TRAP: "Booby Trap", FIELD: "Field Repair", DIVE: "Dive Bomb", WING: "Wingman",
+  LANDSLIDE: "Landslide", CORNER: "Cornerstone", FLARE: "Flare", SUNBURST: "Sunburst", THORNS: "Thorns", ROSEGUARD: "Rose Guard", SUNRISE: "Sunrise", RESCUE: "Rescue",
+  OLDTRICK: "Old Trick", VETERAN: "Veteran", KINGSGUARD: "King's Guard", CROWN: "Crown", FANFARE: "Fanfare", REVEILLE: "Reveille", LIGHTARMOR: "Light Armor", TITAN: "Titan" };
 const SIMG = { FLAG: "flagship", HOLD: "hold_the_line", VINES: "vines", SCOUT: "scout", PHANTOM: "phantom", SWAP: "spotter", MIRAGE: "mirage", SAND: "sandstorm",
-  STEAM: "steamroller", BLITZ: "blitz", INTERCEPT: "intercept", LIGHTNING: "lightning_strike", TRAP: "booby_trap", FIELD: "field_repair", DIVE: "dive_bomb", WING: "wingman" };
+  STEAM: "steamroller", BLITZ: "blitz", INTERCEPT: "intercept", LIGHTNING: "lightning_strike", TRAP: "booby_trap", FIELD: "field_repair", DIVE: "dive_bomb", WING: "wingman",
+  LANDSLIDE: "landslide", CORNER: "cornerstone", FLARE: "flare", SUNBURST: "sunburst", THORNS: "thorns", ROSEGUARD: "rose_guard", SUNRISE: "sunrise", RESCUE: "rescue",
+  OLDTRICK: "old_trick", VETERAN: "veteran", KINGSGUARD: "kings_guard", CROWN: "crown", FANFARE: "fanfare", REVEILLE: "reveille", LIGHTARMOR: "light_armor", TITAN: "titan" };
 // what each special does (Melee changes in brackets)
 const STEXT = {
   FLAG: "Plays as a Colonel. If it wins, draw 1 extra card (hold 4).",
@@ -26,8 +40,8 @@ const STEXT = {
   SCOUT: "Plays as a Sniper. See your opponent's hand. [Melee: the leader's hand.]",
   MIRAGE: "Copies your opponent's card and starts a siege; +1 if Amber wins it. [Melee: copies the highest card, +1 for each battle it wins.]",
   SAND: "No rank. The whole round is canceled. Nobody scores.",
-  SWAP: "Rank 0. After the reveal, call in a card from your hand to replace it (not High Command).",
-  PHANTOM: "Plays as a Colonel. It can't be upset.",
+  SWAP: "Rank 0. After the reveal, call in any card from your hand to replace it, then draw 1.",
+  PHANTOM: "Plays as a Colonel. It can't be upset, and Booby Trap can't beat it. [Melee: counts 1 rank higher.]",
   STEAM: "Plays as a Colonel. Every win scores 2.",
   BLITZ: "Plays as a Colonel. If it wins, your next card counts 1 rank higher.",
   INTERCEPT: "Plays as a Lieutenant. Steal your opponent's special power, or see their hand.",
@@ -36,6 +50,22 @@ const STEXT = {
   WING: "Plays as a Lieutenant. If it wins, next round you play two cards.",
   TRAP: "No rank. Beats Officers and High Command for 2. Loses to everything else. [Melee: counts as a Sergeant for finding the target.]",
   FIELD: "Plays as a Corporal. Take a card back from your discard pile.",
+  LANDSLIDE: "Plays as a Colonel. If it wins, the loser discards the top 2 cards of their deck.",
+  CORNER: "Plays as a Lieutenant. A card 4 or more ranks higher can't beat it: that battle is a standoff.",
+  FLARE: "Plays as a Sniper. See your opponent's hand. It also upsets Lieutenants. [Melee: the leader's hand.]",
+  SUNBURST: "Plays as a Colonel. If it wins, you pick a card from the loser's hand for them to discard.",
+  THORNS: "Plays as a Corporal. If it loses, you still score 1.",
+  ROSEGUARD: "Plays as a Captain. Snipers can't upset it.",
+  SUNRISE: "Plays as a Captain. It wins ties (1 point) instead of starting a siege.",
+  RESCUE: "Plays as a Corporal. If it loses, the winner scores 0 and you draw 1 extra card.",
+  OLDTRICK: "Plays as a Spy. It upsets High Command and Colonels.",
+  VETERAN: "Plays as a Captain. It can't be upset. If you're behind on points, it counts 2 ranks higher.",
+  KINGSGUARD: "Plays as a Marshal. Spies can't upset it (Saboteurs still can).",
+  CROWN: "Plays as a General. If it beats an Officer or higher, +1 point.",
+  FANFARE: "Plays as a Captain. A win scores 2.",
+  REVEILLE: "Plays as a Sergeant. If it wins, next round the loser reveals their card before you choose.",
+  LIGHTARMOR: "Plays as a Spy, so it upsets High Command. A Sniper can't beat it: that battle is a standoff.",
+  TITAN: "Plays as a General. If it loses, the winner scores 1 less (an upset scores 1).",
 };
 let ARMY = ["cobalt", "jade"];
 function useArmies(a) { const d = ["cobalt", "jade", "amber", "onyx"]; ARMY = (a || []).map((x, i) => x || d[i]); if (ARMY.length < 2) ARMY = ["cobalt", "jade"]; }
@@ -93,7 +123,8 @@ function placeLabel(lo, hi) { return hi === lo + 1 ? (lo === 1 ? "1st place: the
 function wsURL(role, code) { return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws/${role}?class=${encodeURIComponent(code)}`; }
 
 // ----- Melee and Special Forces games (2 to 4 players) -----
-function gameLabel(g) { return `${g.sf ? "Special Forces" : g.n > 2 ? "Melee" : "Base game"} · ${g.n} players`; }
+function gameName(game, n) { return game === "ef" ? "Elite Forces" : game === "sf" ? "Special Forces" : n > 2 ? "Melee" : "Base game"; }
+function gameLabel(g) { return `${gameName(g.game || (g.sf ? "sf" : "base"), g.n)} · ${g.n} players`; }
 function an(w) { return /^[AEIOU]/.test(w) ? "an" : "a"; }
 function targetOf(res) { // the player every battle involved (Melee alliance), or -1
   const b = (res && res.battles) || []; if (!b.length) return -1;
@@ -104,7 +135,8 @@ function battleLine(b, names) {
   const nm = i => `<b style="color:${acol(i)}">${esc(names[i])}</b>`;
   const kind = { upset: " (upset!)", underdog: " (underdog!)", trap: " (Booby Trap!)", siege: " (siege)", reinforcements: " (reinforcements)" }[b.k] || "";
   const out = b.w === null ? "standoff" : b.p ? `${nm(b.w)} +${b.p}${kind}` : `${nm(b.w)} wins, but scores 0`;
-  return `<div class="bl">${nm(b.i)}'s ${rank(b.ci)} vs ${nm(b.j)}'s ${rank(b.cj)}: ${out}${b.hold ? ` · ${nm(b.w === b.i ? b.j : b.i)} +${b.hold} (Hold the Line)` : ""}</div>`;
+  const pos = i => names[i] === "You" ? `<b style="color:${acol(i)}">Your</b>` : `${nm(i)}'s`;
+  return `<div class="bl">${pos(b.i)} ${rank(b.ci)} vs ${pos(b.j)} ${rank(b.cj)}: ${out}${b.hold ? ` · ${nm(b.w === b.i ? b.j : b.i)} +${b.hold} (Hold the Line)` : ""}</div>`;
 }
 function multiBanner(g) {
   const r = g.res; if (!r) return "";
@@ -182,7 +214,9 @@ function multiBoardHTML(g, opts = {}) {
     const plays = T ? (open && g.plays[i] ? g.plays[i] : null) : (g.plays ? g.plays[i] : null);
     const pend = T ? (g.plays[i] && g.plays[i].length ? g.plays[i] : null) : (i === me ? g.myPlay : null);
     let slot;
-    if (plays) slot = plays.map(c => cardImg(cardSrc(i, c), "mid flip", `title="${esc(rank(c))}"`)).join("") + (g.called && g.called[i] !== undefined ? `<div class="called">called in ${an(rank(g.called[i]))} ${esc(rank(g.called[i]))}</div>` : "");
+    const early = !plays && g.early && g.early[i];
+    if (early) slot = early.map(c => `<div class="slotc">${cardImg(cardSrc(i, c), "mid flip", `title="${esc(rank(c))}"`)}<span>REVEALED FIRST</span></div>`).join("");
+    else if (plays) slot = plays.map(c => cardImg(cardSrc(i, c), "mid flip", `title="${esc(rank(c))}"`)).join("") + (g.called && g.called[i] !== undefined ? `<div class="called">called in ${an(rank(g.called[i]))} ${esc(rank(g.called[i]))}</div>` : "");
     else if (g.phase === "over") slot = "";
     else if (g.picked[i] || pend) {
       const face = pend && (i === me || (T && !hide));
@@ -190,7 +224,7 @@ function multiBoardHTML(g, opts = {}) {
         : `<div class="slotc">${cardImg(backSrc(i), "mid")}<span>READY</span></div>`;
     } else slot = `<div class="mslot">${g.phase === "army" ? "" : "choosing…"}</div>`;
     const hand = opts.teacher ? (g.hands[i] || []).map(c => hide ? cardImg(backSrc(i), "xs") : cardImg(cardSrc(i, c), "xs", `title="${esc(rank(c))}"`)).join("")
-      : i === me ? "" : (g.oppHands ? g.oppHands[i].map(c => cardImg(cardSrc(i, c), "xs")).join("") : Array(g.handN[i]).fill(0).map(() => cardImg(backSrc(i), "xs")).join(""));
+      : i === me ? "" : (g.oppHands ? (g.oppHands[i] || []).map(c => cardImg(cardSrc(i, c), "xs")).join("") : Array(g.handN[i] || 0).fill(0).map(() => cardImg(backSrc(i), "xs")).join(""));
     const fd = g.fd && g.fd[i] && !["result", "over"].includes(g.phase) ? `<div class="meta">+${g.fd[i]} FACE DOWN</div>` : "";
     const acting = (g.acting || []).includes(i);
     const role = roles ? (roles.target === i ? `<div class="role tgt">🎯 ${i === me ? "YOU ARE THE TARGET" : "TARGET"}</div>`
@@ -198,8 +232,8 @@ function multiBoardHTML(g, opts = {}) {
       : `<div class="role open">⚔ EVERYONE BATTLES</div>`) : "";
     return `<div class="seat ${i === me ? "me" : ""} ${roles && roles.target === i ? "is-tgt" : roles && roles.target >= 0 ? "is-ally" : ""}" style="--ac:${acol(i)}">${role}<div class="sh"><div><div class="snm">${esc(g.names[i]).toUpperCase()}${i === me ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div></div>
       <div class="stag"><span>${g.score[i]}</span><small>/${g.target}</small></div></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%"></div></div>
-      <div class="splay">${slot}</div>${fd}${acting ? `<div class="acting">${g.phase === "call" ? "Spotter: calling in a card…" : "Field Repair: choosing a card…"}</div>` : ""}
-      <div class="shand">${hand}</div><div class="counts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div></div>`;
+      <div class="splay">${slot}</div>${fd}${acting ? `<div class="acting">${g.phase === "call" ? "Spotter: calling in a card…" : g.actKinds && g.actKinds[i] === "burst" ? "Sunburst: picking a card to discard…" : "Field Repair: choosing a card…"}</div>` : ""}
+      <div class="shand">${hand}</div><div class="counts"><span>Deck <b>${g.deckN[i] ?? 22}</b></span><span>Discard <b>${g.discardN[i] ?? 0}</b></span></div></div>`;
   };
   return `<div class="seats n${g.n}">${g.names.map((_, i) => seat(i)).join("")}</div>`;
 }

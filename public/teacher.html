@@ -114,6 +114,7 @@ th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line)} th{font-
 .wlog h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.05em;color:var(--olv)}
 @media (max-width:1150px){.wgrid{grid-template-columns:1fr} .wboard{grid-template-columns:1fr;min-height:0} .wside.s0{border-right:0;border-bottom:5px solid var(--cob)} .wside.s1{border-left:0;border-top:5px solid var(--jade)} .wlog{max-height:none}}
 @media (max-width:1100px){.grid,.two{grid-template-columns:1fr}}
+.gbots{font-size:12.5px;white-space:nowrap} .gbots label{display:inline-flex;align-items:center;gap:3px;margin-right:8px;cursor:pointer} .gbots .sep{color:#aaa;margin-right:8px}
 </style></head>
 <body>
 <header><div><div class="kick">TEACHER DASHBOARD</div><h1>INSUBORDINATION</h1></div><div id="net"></div></header>
@@ -264,29 +265,46 @@ function watchHTML(S) {
 
 function guestPanel(S) {
   const rows = (S.accounts || []).map(a => `<tr><td><b>${esc(a.user)}</b></td><td>${a.online ? '<span class="pill play">online</span>' : '<span class="pill">offline</span>'}</td>
-    <td>${a.wins}–${a.games - a.wins}</td><td style="text-align:right;white-space:nowrap"><button class="lnk" data-gpw="${esc(a.user)}">New password</button> <button class="lnk" data-gdel="${esc(a.user)}" style="color:#a33">Remove</button></td></tr>`).join("");
+    <td>${a.wins}–${a.games - a.wins}</td><td class="gbots" data-user="${esc(a.user)}">${[["base", "Base"], ["sf", "Special Forces"], ["ef", "Elite Forces"]].map(([k, t]) => `<label><input type="checkbox" data-bg="${k}" ${a.bots && a.bots.games.includes(k) ? "checked" : ""}>${t}</label>`).join("")}
+      <span class="sep">·</span>${[2, 3, 4].map(k => `<label><input type="checkbox" data-bs="${k}" ${a.bots && a.bots.sizes.includes(k) ? "checked" : ""}>${k}p</label>`).join("")}</td><td style="text-align:right;white-space:nowrap"><button class="lnk" data-gpw="${esc(a.user)}">New password</button> <button class="lnk" data-gdel="${esc(a.user)}" style="color:#a33">Remove</button></td></tr>`).join("");
   const waiting = S.students.filter(s => s.queued && s.online).map(s => esc(s.name));
   return `<section class="panel box tourbox"><h2>SPECIAL GUESTS <span class="n">${(S.accounts || []).length} LOGIN${(S.accounts || []).length === 1 ? "" : "S"}</span></h2>
-    <p>Guests click <b>★ Special guests</b> on the student sign-in page and log in with a username and password you make here. They can match up with each other on their own. Every guest sees <b>How to play</b>, <b>Who beats who</b> and <b>View my army</b>.</p>
+    <p>Guests click <b>★ Special guests</b> on the student sign-in page and log in with a username and password you make here. They can match up with each other on their own. Every guest sees <b>How to play</b>, <b>Who beats who</b> and <b>View my army</b>. Tick which versions and player counts each guest can play against the computer (untick everything to turn it off for that guest).</p>
     <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
       <input class="txt" id="gUser" maxlength="20" placeholder="Username (like Mom)" style="width:200px">
       <input class="txt" id="gPw" maxlength="40" placeholder="Password (4+ characters)" style="width:220px">
       <button class="go" id="gAdd">Add guest</button></div>
-    ${rows ? `<table style="margin-top:12px"><tr><th>Username</th><th>Status</th><th>Record</th><th></th></tr>${rows}</table>` : `<p class="muted small" style="margin-top:10px">No guest logins yet.</p>`}
+    ${rows ? `<table style="margin-top:12px"><tr><th>Username</th><th>Status</th><th>Record</th><th>Can play the computer in</th><th></th></tr>${rows}</table>` : `<p class="muted small" style="margin-top:10px">No guest logins yet.</p>`}
     ${waiting.length ? `<p class="muted small" style="margin-top:8px">Looking for a game: ${waiting.join(", ")}</p>` : ""}
     <p class="muted small" style="margin-top:8px">Tip: on the student page, <b>Shift-click</b> the Special guests button to come straight here.</p></section>`;
 }
 
+// same round count and target scaling as the server
+function tourRoundsJS(n, size) {
+  if (n <= 1) return 0;
+  let sizes;
+  if (size === 2) sizes = [Math.ceil(n / 2), Math.floor(n / 2)];
+  else {
+    let k = Math.max(1, Math.round(n / size)); while (Math.ceil(n / k) > 4) k++;
+    const t = Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0)).filter(x => x >= 2);
+    const d = Math.max(...t); sizes = Array.from({ length: d }, (_, p) => t.filter(x => x > p).length);
+  }
+  return 1 + Math.max(...sizes.map(k => tourRoundsJS(k, size)));
+}
+function scaleT(t, n) { return n <= 2 ? t : Math.round(t * (n === 3 ? 1.2 : 1.4)); }
 function tourPanel(S) {
   const T = S.tour;
-  if (!T && (S.settings.size || 2) !== 2) return `<section class="panel box tourbox"><h2>TOURNAMENT</h2><p class="muted">Tournaments use 2-player games. Set <b>Players per game</b> to 2 above to run one (Base game or Special Forces).</p></section>`;
   if (!T) {
     const ok = S.students.filter(s => s.online && !s.busy).length, inGame = S.students.filter(s => s.online && s.busy).length;
-    const rounds = ok >= 2 ? Math.ceil(Math.log2(ok)) : 0;
-    return `<section class="panel box tourbox"><h2>TOURNAMENT <span class="n">${S.settings.game === "sf" ? "SPECIAL FORCES" : "BASE GAME"} · 2 PLAYERS</span></h2>
-      <p>Everyone online is entered. Each round, winners play winners and losers play losers, so every student plays every round and finishes with a place from 1st to last. Ties get an automatic rematch. Odd numbers get a bye.</p>
+    const size = S.settings.size || 2, rounds = ok >= 2 ? tourRoundsJS(ok, size) : 0;
+    const mode = `${gameName(S.settings.game, size).toUpperCase()} · ${size} PLAYERS PER GAME`;
+    return `<section class="panel box tourbox"><h2>TOURNAMENT <span class="n">${mode}</span></h2>
+      <p>Everyone online is entered, and the tournament uses the version and <b>Players per game</b> set above. ${size === 2
+        ? "Each round, winners play winners and losers play losers. Odd numbers get a bye."
+        : "Each round, students play at tables of " + size + " (a table of 2–4 when the numbers don't divide evenly). Then everyone who finished 1st at their table plays the other 1st-place finishers, 2nds play 2nds, and so on."}
+      Every student plays every round and finishes with a place from 1st to last. A tie for 1st gets an automatic rematch. Students who are waiting can play the computer and get a 10-second warning before their next game.</p>
       <div class="row" style="flex-wrap:wrap;gap:12px"><label class="opt" style="max-width:none;align-items:center">Games go to <select id="tTarget">
-        <option value="5" ${tTarget == 5 ? "selected" : ""}>5 points (quick, about 5 min)</option><option value="7" ${tTarget == 7 ? "selected" : ""}>7 points</option><option value="10" ${tTarget == 10 ? "selected" : ""}>10 points (full game)</option></select></label>
+        <option value="5" ${tTarget == 5 ? "selected" : ""}>5 points (quick, about 5 min)</option><option value="7" ${tTarget == 7 ? "selected" : ""}>7 points</option><option value="10" ${tTarget == 10 ? "selected" : ""}>10 points (full game)</option></select>${(S.settings.size || 2) > 2 ? `<span class="muted small">3-player tables play to ${scaleT(tTarget, 3)}, 4-player tables to ${scaleT(tTarget, 4)}</span>` : ""}</label>
         <button class="go" id="tStart" ${ok >= 2 ? "" : "disabled"}>Start tournament with ${ok} student${ok === 1 ? "" : "s"}</button></div>
       <p class="muted small" style="margin-top:8px">${ok >= 2 ? `${rounds} round${rounds === 1 ? "" : "s"} for ${ok} students.` : "At least 2 students need to be online and not in a game."}
         ${inGame ? ` ${inGame} online student${inGame === 1 ? " is" : "s are"} in a game and won't be entered. End ${inGame === 1 ? "that game" : "those games"} first to include them.` : ""}</p></section>`;
@@ -307,12 +325,14 @@ function tourPanel(S) {
     const body = gs.map(G => {
       const ms = G.matches.map(id => T.matches[id]).map(m => {
         const g = m.gameId && gameOf(m.gameId), live = !m.winner && g && g.phase !== "over";
-        const row = sid => `<div class="tp ${m.winner ? (m.winner === sid ? "w" : "l") : ""}"><span>${nm(sid)}</span><i>${scoreOf(m, sid)}</i></div>`;
+        const sids = m.order || m.sids || [m.a, m.b];
+        const pos = sid => m.order && sids.length > 2 ? `<b class="small" style="margin-right:4px">${ord(m.order.indexOf(sid) + 1)}</b>` : "";
+        const row = sid => `<div class="tp ${m.winner ? (m.winner === sid ? "w" : sids.length > 2 ? "" : "l") : ""}"><span>${pos(sid)}${nm(sid)}</span><i>${scoreOf(m, sid)}</i></div>`;
         const st = m.winner
           ? `<span>${m.note === "forfeit" ? "Forfeit" : m.note === "advanced" ? "Advanced by you" : "Final"}${m.games > 1 ? ` · ${m.games} games (tiebreak)` : ""}</span>`
-          : `${live ? `<span class="live">● LIVE · round ${g.round}</span><button class="adv" data-watch="${esc(g.id)}">⛶ Watch</button>` : "<span>Starting…</span>"}${m.games > 1 ? "<span>Tiebreaker rematch</span>" : ""}
-             <span style="flex:1"></span><button class="adv" data-adv="${esc(m.id)}" data-sid="${esc(m.a)}" title="End this match and move ${esc(T.names[m.a])} up">▲ ${esc(T.names[m.a])}</button><button class="adv" data-adv="${esc(m.id)}" data-sid="${esc(m.b)}" title="End this match and move ${esc(T.names[m.b])} up">▲ ${esc(T.names[m.b])}</button>`;
-        return `<div class="tm">${row(m.a)}${row(m.b)}<div class="ts">${st}</div></div>`;
+          : `${live ? `<span class="live">● LIVE · ${g.round ? "round " + g.round : "choosing armies"}</span><button class="adv" data-watch="${esc(g.id)}">⛶ Watch</button>` : "<span>Starting…</span>"}${m.games > 1 ? "<span>Tiebreaker rematch</span>" : ""}
+             <span style="flex:1"></span>${sids.map(x => `<button class="adv" data-adv="${esc(m.id)}" data-sid="${esc(x)}" title="End this match and move ${esc(T.names[x])} up as 1st">▲ ${esc(T.names[x])}</button>`).join("")}`;
+        return `<div class="tm">${sids.map(row).join("")}<div class="ts">${st}</div></div>`;
       }).join("");
       const bye = G.bye ? `<div class="tbye">${nm(G.bye)}: bye, moves up</div>` : "";
       return `<div class="bgrp ${G.lo === 1 && G.hi === 2 ? "top" : ""}"><div class="gl">For ${placeLabel(G.lo, G.hi)}</div>${ms}${bye}</div>`;
@@ -324,9 +344,9 @@ function tourPanel(S) {
     ? `<li class="g${p}"><span>${ord(p)}</span>${esc(placed[p].name)}${placed[p].out ? ' <span class="muted small">(left)</span>' : ""}</li>`
     : `<li class="tbd"><span>${ord(p)}</span>…</li>`).join("");
   const head = T.status === "done" ? "FINISHED" : `ROUND ${Math.min(cur, T.rounds - 1) + 1} OF ${T.rounds}`;
-  return `<section class="panel box tourbox"><h2>TOURNAMENT <span class="n">${head} · ${T.n} STUDENTS · FIRST TO ${T.target}</span><span style="flex:1"></span>
+  return `<section class="panel box tourbox"><h2>TOURNAMENT <span class="n">${head} · ${gameName(T.game, T.size || 2).toUpperCase()} · ${T.size || 2} PER GAME · ${T.n} STUDENTS · FIRST TO ${T.target}${(T.size || 2) > 2 ? ` (${scaleT(T.target, 3)} / ${scaleT(T.target, 4)} AT 3- / 4-PLAYER TABLES)` : ""}</span><span style="flex:1"></span>
       ${T.status === "done" ? `<button class="go" id="tClose">Close tournament</button>` : `<button class="lnk" id="tCancel">Cancel tournament</button>`}</h2>
-    ${T.status === "running" ? `<p class="muted small">Matches start on their own as soon as both players are free. If a student leaves or gets stuck, use ▲ to move the other player up.</p>` : ""}
+    ${T.status === "running" ? `<p class="muted small">Matches start on their own as soon as everyone at the table is free. If a student leaves or gets stuck, use ▲ to end that match and move a player up as 1st.</p>` : ""}
     <div class="bracket">${cols.join("")}<div class="places"><h3 class="meta" style="margin:0 0 8px">FINAL PLACES</h3><ol>${places}</ol></div></div></section>`;
 }
 
@@ -358,9 +378,9 @@ function render() {
     : `<div><div class="kick2">CLASS CODE</div><div class="bigcode">${esc(S.code.toUpperCase())}</div></div>
     <div class="joinhint">Students go to <b>${esc(location.host)}</b><br>and enter this code with their first name.</div>
     <div style="flex:1"></div>
-    <div class="gset"><label>Game <select id="setGame"><option value="base" ${S.settings.game !== "sf" ? "selected" : ""}>Base game</option><option value="sf" ${S.settings.game === "sf" ? "selected" : ""}>Special Forces</option></select></label>
+    <div class="gset"><label>Game <select id="setGame"><option value="base" ${!["sf", "ef"].includes(S.settings.game) ? "selected" : ""}>Base game</option><option value="sf" ${S.settings.game === "sf" ? "selected" : ""}>Special Forces (8 armies)</option><option value="ef" ${S.settings.game === "ef" ? "selected" : ""}>Elite Forces (16 armies)</option></select></label>
       <label>Players per game <select id="setSize">${[2, 3, 4].map(k => `<option value="${k}" ${(S.settings.size || 2) === k ? "selected" : ""}>${k} players${k > 2 ? " · Melee" : ""}</option>`).join("")}</select></label>
-      <span class="muted small">${S.settings.game === "sf" ? "8 armies, each with 2 special cards." : "No special cards. 4 armies to choose from."} Applies to new games. Players choose their own army when a game starts.</span></div>
+      <span class="muted small">${S.settings.game === "ef" ? "All 16 armies, each with 2 special cards (Special Forces and Elite Forces together)." : S.settings.game === "sf" ? "8 armies, each with 2 special cards." : "No special cards. 4 armies to choose from."} Applies to new games. Players choose their own army when a game starts.</span></div>
     <label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>`}
     <a class="go alt" href="/classes.html" style="text-decoration:none">🗂 All classes</a><button class="go alt" id="leave">Switch class</button></section>
   ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
@@ -368,7 +388,7 @@ function render() {
   <div class="grid">
     <section class="panel box"><h2>${S.guestRoom ? "GUESTS" : "STUDENTS"} <span class="n">${students.filter(s => s.online).length} ONLINE · ${students.length} TOTAL</span></h2>
       <div class="actions"><button class="go" id="pair" ${sel.size >= 2 && sel.size <= 4 ? "" : "disabled"}>Start game with selected (${sel.size})</button><button class="go alt" id="auto" ${freeOnline >= 2 ? "" : "disabled"}>Auto-match everyone waiting</button></div>
-      <p class="muted small">${S.guestRoom ? "Guests match themselves, but you can also start a game here." : `Tick 2 to 4 students, then Start. Auto-match puts everyone online who isn't in a game into games of ${S.settings.size || 2}${(S.settings.size || 2) > 2 ? " (Melee games hold 3 or 4, so a game may have one more or fewer)" : ""}.`} New games use: <b>${S.settings.game === "sf" ? "Special Forces" : (S.settings.size || 2) > 2 ? "Melee" : "Base game"}</b>.</p>
+      <p class="muted small">${S.guestRoom ? "Guests match themselves, but you can also start a game here." : `Tick 2 to 4 students, then Start. Auto-match puts everyone online who isn't in a game into games of ${S.settings.size || 2}${(S.settings.size || 2) > 2 ? " (Melee games hold 3 or 4, so a game may have one more or fewer)" : ""}.`} New games use: <b>${gameName(S.settings.game, S.settings.size || 2)}</b>.</p>
       ${roster}</section>
     <section class="panel box"><h2>LIVE GAMES <span class="n">${live.length}</span></h2>
       <div class="games">${live.map(gameCard).join("") || '<div class="empty">No games running. Pair some students to start.</div>'}</div>
@@ -430,6 +450,8 @@ function render() {
   on("tClose", () => send({ t: "tcancel" }));
   app.querySelectorAll("[data-adv]").forEach(b => b.onclick = () => { const T = S.tour, m = T && T.matches[b.dataset.adv]; if (m && confirm(`End this match and move ${T.names[b.dataset.sid]} up?`)) send({ t: "tadvance", mid: m.id, sid: b.dataset.sid }); });
   const av = document.getElementById("armyView"); if (av) av.onchange = () => send({ t: "settings", armyView: av.checked });
+  app.querySelectorAll(".gbots").forEach(td => td.querySelectorAll("input").forEach(i => i.onchange = () => send({ t: "gbots", user: td.dataset.user,
+    games: [...td.querySelectorAll("[data-bg]:checked")].map(x => x.dataset.bg), sizes: [...td.querySelectorAll("[data-bs]:checked")].map(x => +x.dataset.bs) })));
   const sg = document.getElementById("setGame"); if (sg) sg.onchange = () => send({ t: "settings", game: sg.value });
   const sz = document.getElementById("setSize"); if (sz) sz.onchange = () => send({ t: "settings", size: +sz.value });
 }

@@ -92,6 +92,12 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 @media (max-width:720px){.rules2{grid-template-columns:1fr}}
 @media (max-width:1050px){.wrap{grid-template-columns:1fr} aside{max-height:none;min-height:0}}
 @media (max-width:720px){.board{grid-template-columns:1fr} #side0{border-right:0;border-bottom:4px solid var(--c0,var(--cob))} #side1{border-left:0;border-top:4px solid var(--c1,var(--jade))} .card.big,.slot{width:120px;height:168px}}
+.pov{position:fixed;inset:0;z-index:60;background:#2F3A24;display:flex;flex-direction:column}
+.pov iframe{flex:1;border:0;width:100%}
+.pbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px;background:#1f2619;color:#F3EEE1;font-size:14px}
+.pbar b{font-family:'IBM Plex Mono',monospace;letter-spacing:.12em;font-size:12px}
+.pbar.warn{background:#C9A227;color:#1f2619} .pbar.warn .btn{border-color:#1f2619;color:#1f2619}
+.pbar .cd{font-size:20px}
 </style></head>
 <body>
 <header><div><div class="kick">CLASSROOM BATTLES</div><h1>INSUBORDINATION</h1></div><div id="who" class="status"></div><div id="net"></div></header>
@@ -154,12 +160,13 @@ function guestMenu() {
   app.innerHTML = `<div class="panel wait gmenu"><div class="kick2">SPECIAL GUEST</div><h2>WELCOME, ${esc(myName).toUpperCase()}</h2>
     ${record && record.games ? `<p class="muted">Your record: ${record.wins} win${record.wins === 1 ? "" : "s"}, ${record.games - record.wins} loss${record.games - record.wins === 1 ? "" : "es"}</p>` : ""}
     ${L.queued ? "" : `<div class="kick2" style="margin-top:14px">1. PICK A GAME</div>
-    <div class="vchoice">${[["base", "Base game", "the classic rules"], ["sf", "Special Forces", "8 armies with special cards"]].map(([k, t, d]) => `<button data-vg="${k}" class="${gpref.game === k ? "on" : ""}">${t}<small>${d}</small></button>`).join("")}</div>
+    <div class="vchoice">${[["base", "Base game", "the classic rules"], ["sf", "Special Forces", "8 armies with special cards"], ["ef", "Elite Forces", "all 16 armies with special cards"]].map(([k, t, d]) => `<button data-vg="${k}" class="${gpref.game === k ? "on" : ""}">${t}<small>${d}</small></button>`).join("")}</div>
     <div class="kick2" style="margin-top:10px">2. HOW MANY PLAYERS?</div>
     <div class="vchoice">${[2, 3, 4].map(k => `<button data-vs="${k}" class="${gpref.size === k ? "on" : ""}">${k} players<small>${k === 2 ? "one on one" : "Melee: everyone at once"}${waitingFor(L, gpref.game, k)}</small></button>`).join("")}</div>`}
     <div class="gbtns">
       ${L.queued ? `<button class="big" id="gCancel">Looking for ${L.pref && L.pref.size > 2 ? L.pref.size - 1 + " other players" : "an opponent"}<span class="dots"></span><small>${L.pref ? esc(prefLabel(L.pref)) + " · " : ""}Click to stop looking</small></button>`
                  : `<button class="big" id="gPlay">▶ Play: ${esc(prefLabel(gpref))}<small>We'll match you with ${gpref.size === 2 ? "another guest" : (gpref.size - 1) + " other guests"} who picked the same game</small></button>`}
+      ${botBtn(L)}
       <button id="gHow">How to play<small>The rules, step by step</small></button>
       <button id="gWho">Who beats who<small>Which card wins</small></button>
       <button id="gArmy" style="grid-column:1/-1">View my army<small>All 22 cards in your deck</small></button>
@@ -167,13 +174,23 @@ function guestMenu() {
     <p class="who-here">${others}</p></div>`;
   const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
   on("gPlay", () => send({ t: "queue", game: gpref.game, size: gpref.size })); on("gCancel", () => send({ t: "unqueue" }));
+  on("gBots", () => openPractice(gpref.game, gpref.size));
   app.querySelectorAll("[data-vg]").forEach(b => b.onclick = () => { gpref.game = b.dataset.vg; store("insub-gpref", JSON.stringify(gpref)); render(); });
   app.querySelectorAll("[data-vs]").forEach(b => b.onclick = () => { gpref.size = +b.dataset.vs; store("insub-gpref", JSON.stringify(gpref)); render(); });
   on("gHow", () => { howOpen = true; render(); }); on("gWho", () => { rulesOpen = true; render(); });
   on("gArmy", () => { galleryOpen = true; render(); });
   bindRules(0); bindHow(); bindGallery();
 }
-function prefLabel(p) { return `${p.game === "sf" ? "Special Forces" : p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`; }
+// special guests can play the computer in the versions and player counts the teacher allows
+function botBtn(L) {
+  const B = L.bots || { games: [], sizes: [] };
+  if (!B.games.length || !B.sizes.length) return "";
+  if (B.games.includes(gpref.game) && B.sizes.includes(gpref.size))
+    return `<button id="gBots" style="grid-column:1/-1">🤖 Play the computer: ${esc(prefLabel(gpref))}<small>Practice right now, no waiting</small></button>`;
+  const allowed = B.games.map(x => gameName(x, 2).replace("Base game", "Base / Melee")).join(", ");
+  return `<button disabled style="grid-column:1/-1;opacity:.6">🤖 Play the computer<small>Available for: ${esc(allowed)} · ${B.sizes.join(", ")} players</small></button>`;
+}
+function prefLabel(p) { return `${gameName(p.game, p.size)}, ${p.size} players`; }
 function waitingFor(L, game, size) { const k = (L.others || []).filter(o => o.pref && o.pref.game === game && o.pref.size === size).length; return k ? ` · ${k} waiting` : ""; }
 function howHTML() {
   const img = r => `<img src="${cardSrc(0, r)}" alt="${rank(r)}">`;
@@ -226,7 +243,10 @@ function connect() {
       // a finished game stays on screen until the student clicks through to the next tournament match
       if (state && state.phase === "over" && m.game && m.game.id !== state.id && !held) held = state;
       if (held && (!m.game || !m.tour)) held = null;
-      state = m.game; record = m.record; tour = m.tour; lobby = m.lobby || null; if (m.name !== myName && !guest) store("insub-name", m.name); myName = m.name; reconcile(); render();
+      const prevId = state && state.id;
+      state = m.game; record = m.record; tour = m.tour; lobby = m.lobby || null; if (m.name !== myName && !guest) store("insub-name", m.name); myName = m.name; reconcile();
+      if (state && state.phase !== "over" && state.id !== prevId && (practiceOpen || held)) startWarn();
+      render();
     }
     else if (m.t === "error") { if (m.fatal) { fatal = m.msg; me.onclose = null; me.close(); guest ? showGuestLogin(m.msg) : showJoin(m.msg); } }
   };
@@ -280,11 +300,47 @@ function pick(c) {
   send({ t: "pick", round: g.round, level: g.level, card: c }); render();
 }
 
+// ----- play the computer while waiting; a 10-second warning when the real game starts -----
+let practiceOpen = false, warnLeft = 0, warnTimer = null;
+function openPractice(game, size) {
+  if (practiceOpen) return; practiceOpen = true;
+  const T = tour && tour.status === "running" ? tour : null;
+  game = game || (T && T.game) || "base"; size = size || (T && T.size) || 2;
+  const ov = document.createElement("div"); ov.id = "practiceOv"; ov.className = "pov";
+  ov.innerHTML = `<div class="pbar"><b>PLAY THE COMPUTER · ${esc(gameName(game, size)).toUpperCase()} · ${size} PLAYERS</b><span id="pmsg">${guest ? "" : "You'll get a 10-second warning when your next game is ready."}</span><span style="flex:1"></span><button class="btn" id="pClose">Close</button></div>
+    <iframe src="/bots.html?embed=1&game=${encodeURIComponent(game)}&size=${size}" title="Play the computer"></iframe>`;
+  document.body.appendChild(ov);
+  document.getElementById("pClose").onclick = closePractice;
+}
+function closePractice() { practiceOpen = false; const ov = document.getElementById("practiceOv"); if (ov) ov.remove(); }
+function nextGameText() {
+  const g = state; if (!g) return "Your next game";
+  const others = g.names.filter((_, i) => i !== g.me).map(esc);
+  return `Your ${tour && tour.status === "running" ? "next match" : "game"} vs <b>${others.join(", ")}</b>`;
+}
+function startWarn() {
+  if (warnTimer) return;
+  warnLeft = 10; showWarn();
+  warnTimer = setInterval(() => {
+    warnLeft--;
+    if (warnLeft <= 0) { clearInterval(warnTimer); warnTimer = null; closePractice(); held = null; render(); return; }
+    showWarn();
+  }, 1000);
+}
+function showWarn() {
+  const t = `⚠ ${nextGameText()} starts in <b class="cd">${warnLeft}</b>…`;
+  const pm = document.getElementById("pmsg"); if (pm) { pm.innerHTML = t; pm.parentElement.classList.add("warn"); }
+  const nb = document.getElementById("warnLine"); if (nb) nb.innerHTML = t;
+}
+function goNow() { if (warnTimer) { clearInterval(warnTimer); warnTimer = null; } closePractice(); held = null; render(); }
+const practiceBtn = () => `<p style="margin-top:12px"><button class="go" data-practice="1">🎮 Play the computer while you wait</button></p>`;
+function bindPractice() { app.querySelectorAll("[data-practice]").forEach(b => b.onclick = () => openPractice()); }
+
 // tournament helpers
 function tourBar() {
   const T = tour; if (!T || T.status !== "running" || T.place) return "";
   const where = T.lo ? `Round ${T.round} of ${T.rounds} · Playing for <b style="font-size:17px">${placeLabel(T.lo, T.hi)}</b>` : "";
-  return `<div class="tourbar"><b>TOURNAMENT</b><span>${where}</span>${T.rematch ? '<span class="rm">TIEBREAKER REMATCH</span>' : ""}<span style="flex:1"></span><span>First to ${T.target}</span></div>`;
+  return `<div class="tourbar"><b>TOURNAMENT</b><span>${where}</span>${T.rematch ? '<span class="rm">TIEBREAKER REMATCH</span>' : ""}<span style="flex:1"></span><span>First to ${(state && state.phase !== "over" && state.target) || T.target}</span></div>`;
 }
 function standingsHTML(T) {
   return `<ol class="stand">${T.standings.map(x => `<li class="${x.name === myName && x.place === T.place ? "me " : ""}g${x.place}"><span>${ord(x.place)}</span>${esc(x.name)}${x.out ? ' <i class="muted">(left)</i>' : ""}</li>`).join("")}</ol>`;
@@ -292,9 +348,9 @@ function standingsHTML(T) {
 function tourNote() { // what's next, shown under a finished game or on the waiting screen
   const T = tour; if (!T) return "";
   if (T.status === "done") return `<div class="tnote"><div class="kick2">TOURNAMENT OVER</div><div class="place">${ord(T.place)} PLACE</div>out of ${T.n} students${T.place === 1 ? ". Champion!" : "."}${standingsHTML(T)}</div>`;
-  if (T.place) return `<div class="tnote"><div class="kick2">YOUR FINAL PLACE</div><div class="place">${ord(T.place)} OF ${T.n}</div>The rest of the tournament is still playing. Final standings appear here when it ends.</div>`;
-  if (T.bye) return `<div class="tnote"><b>Bye this round.</b> You move up automatically. Waiting for the other matches to finish<span class="dots"></span></div>`;
-  if (T.waiting) return `<div class="tnote">Next up: Round ${T.round} for <b>${placeLabel(T.lo, T.hi)}</b>. Waiting for the other matches in your group to finish<span class="dots"></span></div>`;
+  if (T.place) return `<div class="tnote"><div class="kick2">YOUR FINAL PLACE</div><div class="place">${ord(T.place)} OF ${T.n}</div>The rest of the tournament is still playing. Final standings appear here when it ends.${practiceBtn()}</div>`;
+  if (T.bye) return `<div class="tnote"><b>Bye this round.</b> You move up automatically. Waiting for the other matches to finish<span class="dots"></span>${practiceBtn()}</div>`;
+  if (T.waiting) return `<div class="tnote">Next up: Round ${T.round} for <b>${placeLabel(T.lo, T.hi)}</b>. Waiting for the other matches in your group to finish<span class="dots"></span>${practiceBtn()}</div>`;
   return "";
 }
 
@@ -309,29 +365,32 @@ function render() {
   document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
   if (held) {
     const T = tour, nxt = state;
-    const opp = nxt ? nxt.names[1 - nxt.me] : "";
-    renderAny(held, `<div class="nextbox"><div><b>${T && T.rematch ? "It's a tie, so you play a tiebreaker rematch" : "Your next match is ready"}</b>${T && T.lo ? ` · for ${placeLabel(T.lo, T.hi)}` : ""}</div>
-      <button class="go" id="nextMatch" style="margin-top:8px">Play ${esc(opp)} →</button></div>`);
-    document.getElementById("nextMatch").onclick = () => { held = null; render(); };
+    const opp = nxt ? nxt.names.filter((_, i) => i !== nxt.me).join(", ") : "";
+    renderAny(held, `<div class="nextbox"><div><b>${T && T.rematch ? "It's a tie for 1st, so you play a tiebreaker rematch" : "Your next match is ready"}</b>${T && T.lo ? ` · for ${placeLabel(T.lo, T.hi)}` : ""}</div>
+      <div id="warnLine" class="small" style="margin-top:4px"></div>
+      <button class="go" id="nextMatch" style="margin-top:8px">Play ${esc(opp)} now →</button></div>`);
+    document.getElementById("nextMatch").onclick = goNow;
+    if (!warnTimer) startWarn(); else showWarn();
     return;
   }
   const g = state;
   if (!g && tour) {
     const T = tour;
     app.innerHTML = `${tourBar()}<div class="panel wait"><div class="kick2">TOURNAMENT · ${esc(myName).toUpperCase()}</div>
-      <h2>${T.status === "done" ? "FINAL STANDINGS" : T.place ? "YOU'RE PLACED" : T.bye ? "BYE THIS ROUND" : "STAND BY"}</h2>${tourNote() || `<p>Your first match is being set up<span class="dots"></span></p>`}</div>`;
-    bindRules(0);
+      <h2>${T.status === "done" ? "FINAL STANDINGS" : T.place ? "YOU'RE PLACED" : T.bye ? "BYE THIS ROUND" : "STAND BY"}</h2>${tourNote() || `<p>Your first match is being set up<span class="dots"></span></p>${practiceBtn()}`}</div>`;
+    bindRules(0); bindPractice();
     return;
   }
   if (!g && guest) { guestMenu(); return; }
   if (!g) {
     app.innerHTML = `<div class="panel wait"><div class="kick2">YOU'RE IN, ${esc(myName).toUpperCase()}</div><h2>AWAITING ORDERS<span class="dots"></span></h2>
       <p>Your teacher will pair you with an opponent. Keep this page open.</p>
-      <p class="muted small">While you wait, you can <a href="/practice.html" target="_blank">practice against the computer</a> in a new tab, or check <b>Who beats who?</b> at the top.</p></div>`;
-    bindRules(0);
+      <p class="muted small">While you wait, check <b>Who beats who?</b> at the top.</p></div>`;
+    bindRules(0); bindPractice();
     return;
   }
   renderAny(g, "");
+  bindPractice();
 }
 function renderAny(g, extra) {
   useArmies(g.armies);
@@ -347,14 +406,16 @@ function renderMulti(g, extra) {
   const left = (g.need[me] || 1) - (g.myPlay || []).length;
   const pending = myPicks.slice((g.myPlay || []).length);
   const hand = g.hand.slice(); for (const c of pending) { const k = hand.indexOf(c); if (k >= 0) hand.splice(k, 1); }
-  const canPick = choosing && !g.picked[me] && left - pending.length > 0;
+  const canPick = choosing && !g.picked[me] && left - pending.length > 0 && !(g.waitOn || []).length;
   const view = { ...g, myPlay: (g.myPlay || []).concat(pending), picked: g.picked.map((x, i) => x || (i === me && left - pending.length <= 0)) };
   let mid = "";
   const tag = g.phase === "siege" ? (g.level === 1 ? "SIEGE! " : "REINFORCEMENTS! ") : "";
   if (choosing) {
     const waiting = g.names.filter((_, i) => !view.picked[i] && i !== me);
-    mid = `<div class="prompt">${view.picked[me] ? `Waiting for ${waiting.map(esc).join(", ")}…` : tag + (g.need[me] === 2 ? `Wingman! Choose ${left - pending.length === 2 ? "two cards" : "one more card"}.` : g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
+    mid = (g.waitOn || []).length && !view.picked[me] ? `<div class="prompt">Reveille! Waiting for ${g.waitOn.map(j => esc(g.names[j])).join(", ")} to reveal first…</div><div class="sub">Their card${g.waitOn.length > 1 ? "s" : ""} will show face up. Then you choose.</div>`
+      : `<div class="prompt">${view.picked[me] ? `Waiting for ${waiting.map(esc).join(", ")}…` : tag + (g.need[me] === 2 ? `Wingman! Choose ${left - pending.length === 2 ? "two cards" : "one more card"}.` : g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
   }
+  if (choosing && (g.revealTo || []).length) mid += `<div class="sub">Reveille: your card is shown to ${g.revealTo.map(j => esc(g.names[j])).join(", ")} before they choose.</div>`;
   if (g.phase === "siege-reveal") {
     const melee = g.n > 2;
     mid = `<div class="banner">${g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!"}</div><div class="sub">${(g.tie && g.tie.notes || []).map(x => "★ " + esc(x) + "<br>").join("")}${melee ? `Every player played the same rank. Each player commits 2 cards face down and plays again. Every point is ${g.level === 1 ? "doubled" : "tripled"}.` : g.level === 1 ? "Each side commits 2 cards face down, then plays another card for 2 points." : "Tied again! 2 more cards face down, then play again for 3 points."}</div>`;
@@ -363,9 +424,10 @@ function renderMulti(g, extra) {
   if ((g.phase === "result" || g.phase === "over" || g.phase === "repair") && g.res) mid = `<div class="banner">${multiBanner(g)}</div>${rolesLine(g, me)}<div class="detail">${multiDetail(g)}</div>` + (g.phase === "result" ? `<div class="nextin" id="nextIn">${nextInText()}</div>` : "");
   if (g.phase === "over") { const [h, s2] = multiFinal(g, me); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s2}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   let act = "";
-  if (g.act && g.act.kind === "call") act = `<div class="actbox"><b>Your Spotter calls in a card.</b> Pick the card from your hand that replaces it (not High Command):<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Call in the ${esc(rank(c))}"`)).join("")}</div></div>`;
+  if (g.act && g.act.kind === "call") act = `<div class="actbox"><b>Your Spotter calls in a card.</b> Pick the card from your hand that replaces it:<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Call in the ${esc(rank(c))}"`)).join("")}</div></div>`;
+  else if (g.act && g.act.kind === "burst") act = `<div class="actbox"><b>Sunburst!</b> Pick a card from ${esc(g.names[g.act.from])}'s hand for them to discard:<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(g.act.from, c), "sm pick", `data-act="${c}" title="Discard their ${esc(rank(c))}"`)).join("")}</div></div>`;
   else if (g.act && g.act.kind === "repair") act = `<div class="actbox"><b>Field Repair!</b> Take one card back from your discard pile into your hand:<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Take back the ${esc(rank(c))}"`)).join("")}</div></div>`;
-  else if (g.phase === "call" || g.phase === "repair") act = `<div class="prompt" style="margin-top:8px">Waiting for ${g.acting.map(i => esc(g.names[i])).join(", ")} to ${g.phase === "call" ? "call in a card with the Spotter" : "use Field Repair"}…</div>`;
+  else if (g.phase === "call" || g.phase === "repair") act = `<div class="prompt" style="margin-top:8px">Waiting for ${g.acting.map(i => esc(g.names[i])).join(", ")} to ${g.phase === "call" ? "call in a card with the Spotter" : "finish choosing (Field Repair or Sunburst)"}…</div>`;
   const intel = g.intel ? `<div class="intel"><b>${esc(g.intel.why)}:</b> ${esc(g.names[g.intel.from])} was holding ${g.intel.cards.map(c => cardImg(cardSrc(g.intel.from, c), "xs", `title="${esc(rank(c))}"`)).join("")}</div>` : "";
   const sp = g.hand.filter(c => typeof c === "string");
   app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel mboard">
@@ -497,7 +559,7 @@ function armyHTML(g, myHand) {
 }
 
 try { guest = JSON.parse(sessionStorage.getItem("insub-guest") || "null"); } catch (e) { guest = null; }
-try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && ["base", "sf"].includes(p.game) && [2, 3, 4].includes(p.size)) gpref = p; } catch (e) {}
+try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && ["base", "sf", "ef"].includes(p.game) && [2, 3, 4].includes(p.size)) gpref = p; } catch (e) {}
 if (guest) { code = "guests"; myName = guest.user; connect(); render(); }
 else {
   code = load("insub-code"); myName = load("insub-name");
