@@ -94,3 +94,16 @@ b.c{color:var(--cob)} b.j{color:var(--jade)}
 .zoom.center img{width:min(78vw,330px);height:auto}
 img.card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .seat .counts{display:flex;gap:14px;color:var(--dim)} .seat .counts b{color:var(--ink)}
+
+/* Melee roles: who was the target and who were allies, shown once a round is scored */
+.seat{position:relative}
+.seat.is-tgt{border-color:#c8553d;box-shadow:0 0 0 3px #c8553d inset,0 0 18px rgba(200,85,61,.35)}
+.seat.is-ally{border-color:#5f8a4a}
+.seat .role{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:12px;letter-spacing:.12em;border-radius:6px;padding:4px 8px;margin:-2px 0 8px;text-align:center}
+.seat .role.tgt{background:#c8553d;color:#fff;font-size:14px}
+.seat .role.ally{background:#e5efdc;color:#35552a}
+.seat .role.open{background:#f1ead3;color:#6b5a22}
+.roleline{margin:8px auto 4px;max-width:640px;background:#e5efdc;border:1.5px solid #5f8a4a;border-radius:8px;padding:8px 12px;font-size:15px;line-height:1.4}
+.roleline.tgt{background:#fbe5df;border-color:#c8553d}
+.roleline.open{background:#f1ead3;border-color:#c9a227}
+.nextin{margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.08em;color:var(--dim)}

@@ -115,10 +115,25 @@ function multiBanner(g) {
   const tag = r.k === "siege" ? "SIEGE WON! " : r.k === "reinforcements" ? "REINFORCEMENTS WON! " : (r.battles || []).some(b => b.k === "upset" && b.p) ? "UPSET! " : "";
   return tag + (parts.join(" · ") || "NOBODY SCORES");
 }
+// Melee only, once a round is scored: who was the target (lowest card) and who were allies. null = nothing to show
+function meleeRoles(g) {
+  if (!g || g.n < 3 || !g.res || !["result", "repair", "over"].includes(g.phase)) return null;
+  const b = g.res.battles || []; if (!b.length) return null;
+  return { target: b.length > 1 ? targetOf(g.res) : -1 };
+}
+// a plain-words line for the middle of the table: "Jordan is the target. Your allies: Maya, Ava"
+function rolesLine(g, me) {
+  const R = meleeRoles(g); if (!R) return "";
+  const nm = i => `<b style="color:${acol(i)}">${i === me ? "You" : esc(g.names[i])}</b>`;
+  if (R.target < 0) return `<div class="roleline open">⚔ <b>No alliance this round.</b> Two or more players tied for the lowest card, so every card battled every other card.</div>`;
+  const allies = g.names.map((_, i) => i).filter(i => i !== R.target);
+  if (R.target === me) return `<div class="roleline tgt">🎯 <b>You were the target</b> (lowest card). ${allies.map(nm).join(", ")} all battled you.</div>`;
+  const mates = allies.filter(i => i !== me);
+  return `<div class="roleline">🎯 ${nm(R.target)} ${R.target === me ? "were" : "was"} <b>the target</b> (lowest card).${me >= 0 ? ` 🤝 Your ${mates.length > 1 ? "allies" : "ally"}: ${mates.map(nm).join(", ")}. Allies don't battle each other.` : ` 🤝 Allies: ${allies.map(nm).join(", ")}.`}</div>`;
+}
 function multiDetail(g) {
   const r = g.res; if (!r) return "";
-  const T = g.n > 2 ? targetOf(r) : -1;
-  return `${T >= 0 && (r.battles || []).length > 1 ? `<div class="bl"><b>Target:</b> ${esc(g.names[T])} played the lowest card.</div>` : ""}${(r.notes || []).map(x => `<div class="note">★ ${esc(x)}</div>`).join("")}${(r.battles || []).map(b => battleLine(b, g.names)).join("")}`;
+  return `${(r.notes || []).map(x => `<div class="note">★ ${esc(x)}</div>`).join("")}${(r.battles || []).map(b => battleLine(b, g.names)).join("")}`;
 }
 function multiLogHTML(log, names) {
   return (log || []).map(e => {
@@ -162,6 +177,7 @@ function k_is(g, a, me) { return me >= 0 && g.armies[me] === a; }
 function multiBoardHTML(g, opts = {}) {
   const me = opts.me ?? -1, hide = !!opts.hide, T = !!opts.teacher;
   const open = ["result", "siege-reveal", "call", "repair", "over"].includes(g.phase);
+  const roles = meleeRoles(g);
   const seat = i => {
     const plays = T ? (open && g.plays[i] ? g.plays[i] : null) : (g.plays ? g.plays[i] : null);
     const pend = T ? (g.plays[i] && g.plays[i].length ? g.plays[i] : null) : (i === me ? g.myPlay : null);
@@ -177,7 +193,10 @@ function multiBoardHTML(g, opts = {}) {
       : i === me ? "" : (g.oppHands ? g.oppHands[i].map(c => cardImg(cardSrc(i, c), "xs")).join("") : Array(g.handN[i]).fill(0).map(() => cardImg(backSrc(i), "xs")).join(""));
     const fd = g.fd && g.fd[i] && !["result", "over"].includes(g.phase) ? `<div class="meta">+${g.fd[i]} FACE DOWN</div>` : "";
     const acting = (g.acting || []).includes(i);
-    return `<div class="seat ${i === me ? "me" : ""}" style="--ac:${acol(i)}"><div class="sh"><div><div class="snm">${esc(g.names[i]).toUpperCase()}${i === me ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div></div>
+    const role = roles ? (roles.target === i ? `<div class="role tgt">🎯 ${i === me ? "YOU ARE THE TARGET" : "TARGET"}</div>`
+      : roles.target >= 0 ? `<div class="role ally">🤝 ${i === me ? "YOU: ALLY" : me >= 0 && roles.target === me ? "ATTACKING YOU" : "ALLY"}</div>`
+      : `<div class="role open">⚔ EVERYONE BATTLES</div>`) : "";
+    return `<div class="seat ${i === me ? "me" : ""} ${roles && roles.target === i ? "is-tgt" : roles && roles.target >= 0 ? "is-ally" : ""}" style="--ac:${acol(i)}">${role}<div class="sh"><div><div class="snm">${esc(g.names[i]).toUpperCase()}${i === me ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div></div>
       <div class="stag"><span>${g.score[i]}</span><small>/${g.target}</small></div></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%"></div></div>
       <div class="splay">${slot}</div>${fd}${acting ? `<div class="acting">${g.phase === "call" ? "Spotter: calling in a card…" : "Field Repair: choosing a card…"}</div>` : ""}
       <div class="shand">${hand}</div><div class="counts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div></div>`;

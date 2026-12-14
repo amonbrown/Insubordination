@@ -214,7 +214,7 @@ function watchMulti(S, g) {
   if (g.phase === "siege-reveal") mid = `<div class="banner">${g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!"}</div>`;
   if (g.phase === "call") mid = `<div class="banner">SPOTTER!</div><div class="sub">Waiting on ${g.acting.map(i => esc(n[i])).join(", ")} to call in a card.</div>`;
   if (g.phase === "repair") mid = `<div class="banner">FIELD REPAIR</div><div class="sub">Waiting on ${g.acting.map(i => esc(n[i])).join(", ")} to take a card back.</div>`;
-  if ((g.phase === "result" || g.phase === "over") && g.res) mid = `<div class="banner">${multiBanner(g)}</div><div class="detail">${multiDetail(g)}</div>`;
+  if ((g.phase === "result" || g.phase === "over") && g.res) mid = `<div class="banner">${multiBanner(g)}</div>${rolesLine(g, -1)}<div class="detail">${multiDetail(g)}</div>`;
   if (g.phase === "over") { const [h, sub] = multiFinal(g, -1); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${sub}</div>`; }
   return `<div class="wov" id="wov"><div class="wtop"><div><div class="t">${n.map((x, i) => `<span style="color:${acol(i)};text-shadow:0 0 1px #fff">${esc(x)}</span>`).join(" vs ")}</div><div class="m">${g.tm ? "TOURNAMENT · " : ""}${esc(gameLabel(g)).toUpperCase()} · FIRST TO ${g.target} · ROUND ${g.round}</div></div>
       <span style="flex:1"></span>

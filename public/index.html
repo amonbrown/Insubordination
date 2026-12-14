@@ -244,15 +244,30 @@ function reconcile() {
   if (!g) { myPick = null; myPicks = []; return; }
   if (g.multi) {
     if (myPicks.length && (g.picked[g.me] || (g.myPlay || []).length >= myPicks.length || !(g.phase === "choose" || g.phase === "siege"))) myPicks = [];
-    const wait = g.res && ((g.res.notes || []).length + (g.res.battles || []).length) > 3 ? 5200 : 3600;
-    if (g.phase === "result") timers.next = setTimeout(() => send({ t: "next", round: g.round }), wait);
+    if (g.phase === "result") scheduleNext(g);
     if (g.phase === "siege-reveal") timers.siege = setTimeout(() => send({ t: "siege", round: g.round }), 2600);
     return;
   }
   if (myPick && (myPick.round !== g.round || myPick.level !== g.level || g.picked[g.me])) myPick = null;
-  if (g.phase === "result") timers.next = setTimeout(() => send({ t: "next", round: g.round }), 3200);
+  if (g.phase === "result") scheduleNext(g);
   if (g.phase === "siege-reveal") timers.siege = setTimeout(() => send({ t: "siege", round: g.round }), 2200);
 }
+// the points screen stays up for RESULT_MS before the next round starts, with a countdown on screen
+const RESULT_MS = 10000;
+let resultKey = "", resultAt = 0;
+function scheduleNext(g) {
+  const key = g.id + ":" + g.round;
+  if (key !== resultKey) { resultKey = key; resultAt = Date.now(); } // an update mid-countdown doesn't restart it
+  const left = Math.max(0, RESULT_MS - (Date.now() - resultAt));
+  timers.next = setTimeout(() => send({ t: "next", round: g.round }), left);
+  clearInterval(timers.tick);
+  timers.tick = setInterval(() => {
+    const el = document.getElementById("nextIn"); const s = Math.ceil(Math.max(0, RESULT_MS - (Date.now() - resultAt)) / 1000);
+    if (!el || !state || state.phase !== "result") { clearInterval(timers.tick); return; }
+    el.textContent = s > 0 ? `Next round in ${s}…` : "Next round starting…";
+  }, 250);
+}
+function nextInText() { const s = Math.ceil(Math.max(0, RESULT_MS - (Date.now() - resultAt)) / 1000) || Math.ceil(RESULT_MS / 1000); return `Next round in ${s}…`; }
 function pick(c) {
   const g = state;
   if (g && g.multi) {
@@ -345,7 +360,7 @@ function renderMulti(g, extra) {
     mid = `<div class="banner">${g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!"}</div><div class="sub">${(g.tie && g.tie.notes || []).map(x => "★ " + esc(x) + "<br>").join("")}${melee ? `Every player played the same rank. Each player commits 2 cards face down and plays again. Every point is ${g.level === 1 ? "doubled" : "tripled"}.` : g.level === 1 ? "Each side commits 2 cards face down, then plays another card for 2 points." : "Tied again! 2 more cards face down, then play again for 3 points."}</div>`;
   }
   if (g.phase === "call") mid = `<div class="banner">SPOTTER!</div><div class="sub">The cards are revealed. A Spotter's player now calls in a card from their hand to take its place.</div>`;
-  if ((g.phase === "result" || g.phase === "over" || g.phase === "repair") && g.res) mid = `<div class="banner">${multiBanner(g)}</div><div class="detail">${multiDetail(g)}</div>` + (g.phase === "result" ? `<div class="muted small" style="margin-top:8px">Next round starting…</div>` : "");
+  if ((g.phase === "result" || g.phase === "over" || g.phase === "repair") && g.res) mid = `<div class="banner">${multiBanner(g)}</div>${rolesLine(g, me)}<div class="detail">${multiDetail(g)}</div>` + (g.phase === "result" ? `<div class="nextin" id="nextIn">${nextInText()}</div>` : "");
   if (g.phase === "over") { const [h, s2] = multiFinal(g, me); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s2}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   let act = "";
   if (g.act && g.act.kind === "call") act = `<div class="actbox"><b>Your Spotter calls in a card.</b> Pick the card from your hand that replaces it (not High Command):<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Call in the ${esc(rank(c))}"`)).join("")}</div></div>`;
@@ -404,7 +419,7 @@ function renderGame(g, extra) {
   const tag = g.phase === "siege" ? (g.level === 1 ? "SIEGE! " : "REINFORCEMENTS! ") : "";
   if (choosing) mid = `<div class="prompt">${picked(me) ? `Waiting for ${esc(names[opp])}…` : tag + (g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
   if (g.phase === "siege-reveal") { const [h, s] = tieText(g.tie); mid = `<div class="banner">${h}</div><div class="sub">${s}</div>`; }
-  if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="muted small" style="margin-top:8px">Next round starting…</div>` : "");
+  if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="nextin" id="nextIn">${nextInText()}</div>` : "");
   if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   const sides = me === 0 ? [0, 1] : [0, 1]; // Cobalt always on the left
   app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel board" style="--c0:${acol(0)};--c1:${acol(1)}"><div class="side" id="side0">${side(0)}</div>
