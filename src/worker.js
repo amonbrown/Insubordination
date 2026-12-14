@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createGame, startRound, pickCard, bothPicked, reveal, toSiege, endGame, winnerOf, viewFor, teacherView, emptyStats } from "./rules.js";
 import * as M from "./multi.js";
 
-const GAMES = ["base", "sf"];
+const GAMES = ["base", "sf", "ef"]; // Base · Special Forces (8 armies) · Elite Forces (all 16 armies)
 const isMulti = g => g && g.kind === "multi";
 const winnerAny = g => isMulti(g) ? M.winnerOfMulti(g) : winnerOf(g);
 const endAny = (g, why) => isMulti(g) ? M.endMulti(g, why) : endGame(g, why);
@@ -238,6 +238,7 @@ export class Classroom extends DurableObject {
         if (M.allPicked(g)) M.reveal(g, s.stats);
       } else if (m.t === "call") { if (!M.callIn(g, i, cardOf(m.card), s.stats)) return; }
       else if (m.t === "repair") { if (!M.repair(g, i, cardOf(m.card))) return; }
+      else if (m.t === "burst") { if (!M.burst(g, i, cardOf(m.card))) return; }
       else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round) return; M.nextRound(g); }
       else if (m.t === "siege") { if (m.round !== g.round || !M.toSiege(g)) return; }
       else return;
@@ -289,13 +290,16 @@ export class Classroom extends DurableObject {
       const T = s.tour;
       if (T && T.status === "running" && T.names[st.sid]) {
         T.out[st.sid] = true; // they forfeit every match still to come
-        const tm = g && g.tm && T.matches[g.tm];
-        if (tm && !tm.winner) tm.force = tm.a === st.sid ? tm.b : tm.a;
       }
       if (g && g.phase !== "over") { endAny(g, "teacher"); this.finish(g); }
       delete s.students[m.sid];
       for (const w of this.ctx.getWebSockets("student")) { const x = w.deserializeAttachment(); if (x && x.sid === m.sid) { this.send(w, { t: "error", fatal: true, msg: "Your teacher removed you from the class." }); try { w.close(1000, "removed"); } catch {} } }
       this.cleanupGames();
+    } else if (m.t === "gbots" && this.isGuestRoom()) { // which play-the-computer versions this guest may choose
+      const acct = s.accounts[acctKey(m.user)]; if (!acct) return;
+      const games = (Array.isArray(m.games) ? m.games : []).filter(x => GAMES.includes(x));
+      const sizes = (Array.isArray(m.sizes) ? m.sizes : []).map(Number).filter(x => [2, 3, 4].includes(x));
+      acct.bots = { games: [...new Set(games)], sizes: [...new Set(sizes)] };
     } else if ((m.t === "gadd" || m.t === "gpw" || m.t === "gdel") && this.isGuestRoom()) {
       const key = acctKey(m.user), name = cleanName(m.user);
       if (!key) { this.send(ws, { t: "error", msg: "Type a username." }); return; }
@@ -324,10 +328,10 @@ export class Classroom extends DurableObject {
       if (err) { this.send(ws, { t: "error", msg: err }); return; }
     } else if (m.t === "tadvance") {
       const T = s.tour; if (!T || T.status !== "running") return;
-      const tm = T.matches[m.mid]; if (!tm || tm.winner || (m.sid !== tm.a && m.sid !== tm.b)) return;
+      const tm = T.matches[m.mid]; if (!tm || tm.winner || !tm.sids.includes(m.sid)) return;
       const g = tm.gameId && s.games[tm.gameId];
       if (g && g.phase !== "over") { tm.force = m.sid; endAny(g, "teacher"); this.finish(g); }
-      else { tm.note = "advanced"; this.resolveMatch(tm, m.sid); }
+      else { tm.note = "advanced"; this.resolveMatch(tm, [m.sid, ...tm.sids.filter(x => x !== m.sid)]); }
     } else if (m.t === "tcancel") {
       const T = s.tour; if (!T) return;
       const wasRunning = T.status === "running";
@@ -358,7 +362,7 @@ export class Classroom extends DurableObject {
     const sids = ps.map(x => x.sid), names = ps.map(x => x.name), game = (pref && pref.game) || "base";
     s.games[id] = game === "base" && ps.length === 2
       ? createGame(id, sids, names, target || 10, { pool: M.BASE_ARMIES })
-      : M.createMulti(id, sids, names, { sf: game === "sf", target: ps.length === 2 && target ? target : undefined });
+      : M.createMulti(id, sids, names, { game: GAMES.includes(game) ? game : "base", target: target ? scaleTarget(target, ps.length) : undefined });
     for (const p of ps) p.gameId = id;
     this.cleanupGames();
     return id;
@@ -372,21 +376,22 @@ export class Classroom extends DurableObject {
     const s = this.s, w = winnerAny(g);
     s.stats.games++;
     g.sids.forEach((sid, i) => { const st = s.students[sid]; if (st) { st.games++; if (w === i) st.wins++; } });
-    s.history.unshift({ id: g.id, sids: g.sids.slice(), names: g.names.slice(), armies: (g.armies || []).slice(), sf: !!g.sf, score: g.score, winner: w, rounds: g.round, why: g.final.why, endedAt: g.endedAt, startedAt: g.startedAt, tour: !!g.tm });
+    s.history.unshift({ id: g.id, sids: g.sids.slice(), names: g.names.slice(), armies: (g.armies || []).slice(), sf: !!g.sf, game: g.game || (g.sf ? "sf" : "base"), score: g.score, winner: w, rounds: g.round, why: g.final.why, endedAt: g.endedAt, startedAt: g.startedAt, tour: !!g.tm });
     if (s.history.length > 200) s.history.length = 200;
     this.tourGameOver(g);
   }
 
   // ---------- tournament ----------
-  // Single elimination where everyone plays for every place: each round, winners of a group play on for the
-  // top half of its places and losers play for the bottom half, until every group is down to one student.
+  // Everyone plays for every place, in any version and with any number of students. Each round a group of
+  // students (playing for places lo..hi) is split into tables of the chosen size (2, 3 or 4). Then everyone who
+  // finished 1st at their table plays on for the top places, everyone who finished 2nd for the next places, and so
+  // on, until every group is down to one student. 2-player tournaments with an odd group give one student a bye.
   tourPlaying(st) { const T = this.s.tour; return !!(T && T.status === "running" && T.names[st.sid] && !T.places[st.sid]); }
   startTour(target) {
-    const s = this.s, online = this.onlineSids();
-    if ((s.settings.size || 2) !== 2) return "Tournaments use 2-player games. Set Players per game to 2 first.";
+    const s = this.s, online = this.onlineSids(), size = s.settings.size || 2;
     const players = shuffle(Object.values(s.students).filter(x => online.has(x.sid) && !this.busy(x)));
     if (players.length < 2) return "A tournament needs at least 2 students online who aren't in a game.";
-    const T = s.tour = { id: rid(6), status: "running", target, game: s.settings.game || "base", n: players.length, rounds: Math.ceil(Math.log2(players.length)),
+    const T = s.tour = { id: rid(6), status: "running", target, game: s.settings.game || "base", size, n: players.length, rounds: tourRounds(players.length, size),
       startedAt: Date.now(), endedAt: null, names: {}, out: {}, byes: {}, places: {}, groups: [], matches: {} };
     for (const p of players) { T.names[p.sid] = p.name; p.gameId = null; }
     this.cleanupGames();
@@ -398,52 +403,65 @@ export class Classroom extends DurableObject {
     T.groups.push(G); return G;
   }
   runGroup(G) {
-    const T = this.s.tour;
+    const T = this.s.tour, size = T.size || 2;
     if (G.sids.length === 1) { T.places[G.sids[0]] = G.lo; G.done = true; this.checkTourDone(); return; }
     let list = G.sids.slice();
-    if (list.length % 2) { // one bye: someone still playing, who has had the fewest byes
+    if (size === 2 && list.length % 2) { // one bye: someone still playing, who has had the fewest byes
       const active = list.filter(x => !T.out[x]), pool = active.length ? active : list;
       const fewest = Math.min(...pool.map(x => T.byes[x] || 0)), cand = pool.filter(x => (T.byes[x] || 0) === fewest);
       G.bye = cand[Math.floor(Math.random() * cand.length)];
       T.byes[G.bye] = (T.byes[G.bye] || 0) + 1;
       list = list.filter(x => x !== G.bye);
     }
-    shuffle(list);
-    for (let k = 0; k < list.length; k += 2) {
-      const m = { id: rid(6), group: G.id, a: list[k], b: list[k + 1], gameId: null, winner: null, loser: null, score: null, games: 0, note: "", force: null };
+    for (const sids of tables(shuffle(list), size)) {
+      const m = { id: rid(6), group: G.id, sids, a: sids[0], b: sids[1], gameId: null, order: null, winner: null, loser: null, score: null, games: 0, note: "", force: null };
       T.matches[m.id] = m; G.matches.push(m.id);
     }
     for (const mid of G.matches.slice()) if (this.s.tour === T) this.startMatch(T.matches[mid]);
   }
   startMatch(m) {
     const s = this.s, T = s.tour;
-    const oa = T.out[m.a] || !s.students[m.a], ob = T.out[m.b] || !s.students[m.b];
-    if (oa || ob) { m.note = "forfeit"; this.resolveMatch(m, oa && ob ? (Math.random() < 0.5 ? m.a : m.b) : oa ? m.b : m.a); return; }
+    const gone = x => T.out[x] || !s.students[x];
+    const active = m.sids.filter(x => !gone(x)), out = shuffle(m.sids.filter(gone));
+    if (active.length <= 1) { m.note = "forfeit"; this.resolveMatch(m, active.concat(out)); return; }
     m.games++;
-    const id = this.startGame([s.students[m.a], s.students[m.b]], { game: T.game || "base" }, T.target);
+    const id = this.startGame(active.map(x => s.students[x]), { game: T.game || "base" }, T.target);
     s.games[id].tm = m.id; m.gameId = id;
   }
   tourGameOver(g) {
     const T = this.s.tour; if (!T || T.status !== "running" || !g.tm) return;
     const m = T.matches[g.tm]; if (!m || m.winner || m.gameId !== g.id) return;
     m.score = g.score.slice(); m.scoreSids = g.sids.slice();
-    const wi = winnerAny(g), w = m.force || (wi >= 0 ? g.sids[wi] : null);
-    if (m.force) m.note = "advanced";
+    const gone = x => T.out[x] || !this.s.students[x];
+    const pts = sid => { const i = g.sids.indexOf(sid); return i >= 0 ? g.score[i] : -1; };
+    const active = m.sids.filter(x => !gone(x)), out = shuffle(m.sids.filter(gone));
+    let order;
+    if (m.force) { order = [m.force, ...shuffle(active.filter(x => x !== m.force)).sort((x, y) => pts(y) - pts(x))]; m.note = "advanced"; }
+    else {
+      order = shuffle(active.slice()).sort((x, y) => pts(y) - pts(x)); // ties below 1st place are broken at random
+      const top = order.length ? pts(order[0]) : 0;
+      if (order.length > 1 && pts(order[1]) === top && g.final && g.final.why !== "teacher") { m.force = null; m.note = "tie"; this.startMatch(m); return; } // tied for 1st: play it again
+    }
     m.force = null;
-    if (!w) { m.note = "tie"; this.startMatch(m); return; } // tied: play it again
-    this.resolveMatch(m, w);
+    this.resolveMatch(m, order.concat(out.filter(x => !order.includes(x))));
   }
-  resolveMatch(m, w) {
+  // a table is done: order = finishing order, 1st first
+  resolveMatch(m, order) {
     const T = this.s.tour;
-    m.winner = w; m.loser = w === m.a ? m.b : m.a;
+    if (typeof order === "string") order = [order, ...m.sids.filter(x => x !== order)];
+    m.order = order; m.winner = order[0]; m.loser = order[order.length - 1];
     const G = T.groups[m.group];
     if (G.done || G.matches.some(id => !T.matches[id].winner)) return;
     G.done = true;
-    const W = G.matches.map(id => T.matches[id].winner).concat(G.bye ? [G.bye] : []);
-    const L = G.matches.map(id => T.matches[id].loser);
-    const gw = this.addGroup(G.lo, G.lo + W.length - 1, G.depth + 1, W);
-    const gl = this.addGroup(G.lo + W.length, G.hi, G.depth + 1, L);
-    this.runGroup(gw); this.runGroup(gl);
+    const ms = G.matches.map(id => T.matches[id]);
+    const depth = Math.max(...ms.map(x => x.order.length));
+    let lo = G.lo; const next = [];
+    for (let p = 0; p < depth; p++) {
+      const sids = ms.filter(x => x.order.length > p).map(x => x.order[p]).concat(p === 0 && G.bye ? [G.bye] : []);
+      if (!sids.length) continue;
+      next.push(this.addGroup(lo, lo + sids.length - 1, G.depth + 1, sids)); lo += sids.length;
+    }
+    for (const N of next) this.runGroup(N);
   }
   checkTourDone() {
     const T = this.s.tour;
@@ -451,12 +469,13 @@ export class Classroom extends DurableObject {
   }
   tourInfo(sid) {
     const T = this.s.tour; if (!T || !T.names[sid]) return null;
-    const info = { status: T.status, n: T.n, rounds: T.rounds, target: T.target, place: T.places[sid] || null };
+    const info = { status: T.status, n: T.n, rounds: T.rounds, target: T.target, size: T.size || 2, game: T.game, place: T.places[sid] || null };
     const G = T.groups.filter(x => !x.done && x.sids.includes(sid)).pop();
     if (G) {
-      const m = G.matches.map(id => T.matches[id]).find(x => x.a === sid || x.b === sid);
+      const m = G.matches.map(id => T.matches[id]).find(x => x.sids.includes(sid));
+      const opps = m ? m.sids.filter(x => x !== sid).map(x => T.names[x]) : [];
       Object.assign(info, { lo: G.lo, hi: G.hi, round: G.depth + 1, bye: G.bye === sid, waiting: !m || !!m.winner,
-        rematch: !!(m && !m.winner && m.games > 1), opp: m ? T.names[m.a === sid ? m.b : m.a] : null });
+        rematch: !!(m && !m.winner && m.games > 1), opp: opps.join(", "), opps });
     }
     if (T.status === "done") info.standings = this.standings();
     return info;
@@ -474,10 +493,11 @@ export class Classroom extends DurableObject {
   }
   lobbyFor(st, online) {
     if (!this.isGuestRoom()) return null;
-    const desc = x => { const p = cleanPref(x.pref && x.pref.game, x.pref && x.pref.size); return `${p.game === "sf" ? "Special Forces" : p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`; };
+    const desc = x => { const p = cleanPref(x.pref && x.pref.game, x.pref && x.pref.size); return `${p.game === "ef" ? "Elite Forces" : p.game === "sf" ? "Special Forces" : p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`; };
     const others = Object.values(this.s.students).filter(x => x.sid !== st.sid && online.has(x.sid))
       .map(x => ({ name: x.name, status: this.busy(x) ? "playing a game" : x.queued ? `looking for a game (${desc(x)})` : "on the menu", pref: x.queued ? cleanPref(x.pref && x.pref.game, x.pref && x.pref.size) : null }));
-    return { queued: !!st.queued, pref: st.pref ? cleanPref(st.pref.game, st.pref.size) : null, others };
+    const acct = st.account && this.s.accounts[st.account];
+    return { queued: !!st.queued, pref: st.pref ? cleanPref(st.pref.game, st.pref.size) : null, others, bots: botsOf(acct) };
   }
   onlineSids() {
     const set = new Set();
@@ -488,7 +508,7 @@ export class Classroom extends DurableObject {
     const s = this.s, online = this.onlineSids();
     const accounts = this.isGuestRoom() ? Object.entries(s.accounts).map(([key, x]) => {
       const st = Object.values(s.students).find(y => y.account === key);
-      return { user: x.name, key, online: !!(st && online.has(st.sid)), games: st ? st.games : 0, wins: st ? st.wins : 0 };
+      return { user: x.name, key, online: !!(st && online.has(st.sid)), games: st ? st.games : 0, wins: st ? st.wins : 0, bots: botsOf(x) };
     }) : null;
     return { t: "class", code: s.code, guestRoom: this.isGuestRoom(), accounts,
       students: Object.values(s.students).map(x => ({ sid: x.sid, name: x.name, queued: !!x.queued, online: online.has(x.sid), gameId: x.gameId, busy: this.busy(x), tour: this.tourPlaying(x), games: x.games, wins: x.wins })),
@@ -520,3 +540,22 @@ function groupUp(list, size) {
   list.forEach((x, i) => out[i % k].push(x));
   return out.filter(g => g.length >= 2);
 }
+
+// tables for one tournament round: pairs for 2-player games, otherwise tables of 3 or 4 (never a table of 1)
+function tables(list, size) {
+  if (size === 2) { const out = []; for (let k = 0; k + 1 < list.length; k += 2) out.push(list.slice(k, k + 2)); return out; }
+  return groupUp(list, size);
+}
+// how many rounds a tournament takes: group sizes split by finishing place until every group is 1 student
+function tourRounds(n, size) {
+  if (n <= 1) return 0;
+  let sizes;
+  if (size === 2) sizes = [Math.ceil(n / 2), Math.floor(n / 2)];
+  else { const t = tables(Array.from({ length: n }, (_, i) => i), size).map(x => x.length); const d = Math.max(...t); sizes = Array.from({ length: d }, (_, p) => t.filter(x => x > p).length); }
+  return 1 + Math.max(...sizes.map(k => tourRounds(k, size)));
+}
+// points to win: the chosen 2-player target, a little higher for 3 or 4 players (10 -> 12 and 14, like Melee)
+function scaleTarget(t, n) { return n <= 2 ? t : Math.round(t * (n === 3 ? 1.2 : 1.4)); }
+
+// play-the-computer versions a special guest may choose (every version and size until the teacher changes it)
+function botsOf(acct) { const b = acct && acct.bots; return b ? { games: b.games.slice(), sizes: b.sizes.slice() } : { games: GAMES.slice(), sizes: [2, 3, 4] }; }
