@@ -1,13 +1,54 @@
 // Insubordination classroom server: one Durable Object per class code.
 import { DurableObject } from "cloudflare:workers";
 import { createGame, startRound, pickCard, bothPicked, reveal, toSiege, endGame, winnerOf, viewFor, teacherView, emptyStats } from "./rules.js";
+import * as M from "./multi.js";
+
+const GAMES = ["base", "sf"];
+const isMulti = g => g && g.kind === "multi";
+const winnerAny = g => isMulti(g) ? M.winnerOfMulti(g) : winnerOf(g);
+const endAny = (g, why) => isMulti(g) ? M.endMulti(g, why) : endGame(g, why);
+function cardOf(x) { return typeof x === "string" ? x.slice(0, 12) : x | 0; }
+// a game's settings: which version, and how many players
+function cleanPref(game, size) { return { game: GAMES.includes(game) ? game : "base", size: [2, 3, 4].includes(+size) ? +size : 2 }; }
 
 const CODE_RE = /^[a-z0-9]{4,8}$/;
 const GUEST_ROOM = "guests"; // a reserved room where special guests log in with a username and password
+const REGISTRY = "__registry__"; // an internal room that keeps the list of class codes (not reachable by students)
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+
+// teacher-only class manager: list, find and delete classes. Every call needs the teacher password.
+async function adminAPI(request, env, url) {
+  if (request.method !== "POST") return json({ error: "Use POST." }, 405);
+  let b; try { b = await request.json(); } catch { return json({ error: "Bad request." }, 400); }
+  if (!env.TEACHER_PASSWORD) return json({ error: "No teacher password is set yet. Add TEACHER_PASSWORD in Cloudflare." }, 500);
+  if (!sameText(b && b.pw, env.TEACHER_PASSWORD)) return json({ error: "Wrong password." }, 401);
+  const stub = name => env.CLASSROOM.get(env.CLASSROOM.idFromName(name));
+  const call = (name, path, body) => stub(name).fetch("https://internal" + path, { method: "POST", body: JSON.stringify(body || {}) }).then(r => r.json());
+  if (url.pathname === "/api/classes") {
+    const { codes } = await call(REGISTRY, "/reg/list");
+    const infos = await Promise.all(codes.map(c => call(c, "/admin/info").catch(() => null)));
+    const gone = codes.filter((c, i) => infos[i] && !infos[i].created);
+    if (gone.length) await call(REGISTRY, "/reg/remove", { codes: gone });
+    return json({ classes: infos.filter(x => x && x.created) });
+  }
+  const code = String((b && b.code) || "").trim().toLowerCase();
+  if (!CODE_RE.test(code)) return json({ error: "Class codes are 4–8 letters or numbers." }, 400);
+  if (url.pathname === "/api/classes/find") {
+    const info = await call(code, "/admin/info");
+    if (!info.created) return json({ error: `There's no class with the code ${code.toUpperCase()}.` }, 404);
+    await call(REGISTRY, "/reg/add", { code }); return json({ ok: true });
+  }
+  if (url.pathname === "/api/classes/delete") {
+    await call(code, "/admin/delete"); await call(REGISTRY, "/reg/remove", { codes: [code] });
+    return json({ ok: true });
+  }
+  return json({ error: "Not found." }, 404);
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/classes")) return adminAPI(request, env, url);
     const m = url.pathname.match(/^\/ws\/(student|teacher)$/);
     if (m) {
       const code = (url.searchParams.get("class") || "").toLowerCase();
@@ -36,7 +77,7 @@ async function hashPw(pw, salt) {
   return [...new Uint8Array(bits)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 function acctKey(u) { return cleanName(u).toLowerCase(); }
-function fresh(code) { return { created: false, code, students: {}, games: {}, history: [], stats: emptyStats(), settings: { armyView: false }, tour: null, createdAt: Date.now() }; }
+function fresh(code) { return { created: false, code, students: {}, games: {}, history: [], stats: emptyStats(), settings: { armyView: false, game: "base", size: 2 }, tour: null, createdAt: Date.now() }; }
 
 export class Classroom extends DurableObject {
   constructor(ctx, env) {
@@ -45,14 +86,56 @@ export class Classroom extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get("s")) || null;
       if (this.s && !this.s.settings) this.s.settings = { armyView: false }; // classes made before settings existed
+      if (this.s && !this.s.settings.game) Object.assign(this.s.settings, { game: "base", size: 2 });
       if (this.s && this.s.tour === undefined) this.s.tour = null;
       if (this.s && this.s.code === GUEST_ROOM && !this.s.accounts) this.s.accounts = {};
     });
   }
-  async save() { await this.ctx.storage.put("s", this.s); }
+  async save() {
+    if (!this.s) return;
+    this.s.lastActive = Date.now();
+    await this.ctx.storage.put("s", this.s);
+    if (this.s.created && !this.listed) { this.listed = true; await this.listSelf(); } // classes made before the class manager join its list
+  }
+  async listSelf() {
+    try { await this.env.CLASSROOM.get(this.env.CLASSROOM.idFromName(REGISTRY)).fetch("https://internal/reg/add", { method: "POST", body: JSON.stringify({ code: this.s.code }) }); } catch {}
+  }
+  // internal: the list of class codes (only in the registry room)
+  async registry(path, request) {
+    const reg = (await this.ctx.storage.get("reg")) || { codes: {} };
+    let b = {}; try { b = await request.json(); } catch {}
+    if (path === "/reg/add" && CODE_RE.test(b.code || "")) { reg.codes[b.code] = reg.codes[b.code] || Date.now(); await this.ctx.storage.put("reg", reg); }
+    if (path === "/reg/remove") { for (const c of b.codes || []) delete reg.codes[c]; await this.ctx.storage.put("reg", reg); }
+    return json({ codes: Object.keys(reg.codes) });
+  }
+  // internal: a summary of this class, or delete it completely
+  async admin(path) {
+    const s = this.s;
+    if (path === "/admin/info") {
+      if (!s || !s.created) return json({ created: false });
+      const online = this.onlineSids(), studs = Object.values(s.students);
+      const teachers = this.ctx.getWebSockets("teacher").filter(w => (w.deserializeAttachment() || {}).authed).length;
+      return json({ created: true, code: s.code, guest: s.code === GUEST_ROOM, createdAt: s.createdAt, lastActive: s.lastActive || s.createdAt,
+        students: studs.length, online: studs.filter(x => online.has(x.sid)).length, live: Object.values(s.games).filter(g => g.phase !== "over").length,
+        played: s.stats ? s.stats.games : 0, guests: s.accounts ? Object.keys(s.accounts).length : 0, tour: !!(s.tour && s.tour.status === "running"),
+        settings: s.settings || null, teachers });
+    }
+    if (path === "/admin/delete") {
+      for (const w of this.ctx.getWebSockets()) {
+        this.send(w, { t: "error", fatal: true, msg: "This class was deleted by the teacher." });
+        try { w.close(1000, "class deleted"); } catch {}
+      }
+      await this.ctx.storage.deleteAll();
+      this.s = null; this.listed = false;
+      return json({ ok: true });
+    }
+    return json({ error: "Not found." }, 404);
+  }
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/reg/")) return this.registry(url.pathname, request);
+    if (url.pathname.startsWith("/admin/")) return this.admin(url.pathname);
     const role = url.pathname.endsWith("/teacher") ? "teacher" : "student";
     const code = (url.searchParams.get("class") || "").toLowerCase();
     if (!this.s) this.s = fresh(code);
@@ -129,11 +212,38 @@ export class Classroom extends DurableObject {
       const cur = st.gameId && s.games[st.gameId], free = !cur || cur.phase === "over";
       if (m.t === "home" && free) { st.gameId = null; st.queued = null; }
       else if (m.t === "unqueue") st.queued = null;
-      else if (m.t === "queue" && free) { st.gameId = null; st.queued = st.queued || Date.now(); this.matchmake(); }
+      else if (m.t === "queue" && free) { st.gameId = null; st.pref = cleanPref(m.game, m.size); st.queued = Date.now(); this.matchmake(); }
       await this.save(); this.broadcast(); return;
     }
     const g = st.gameId && s.games[st.gameId]; if (!g) return;
     const i = g.sids.indexOf(st.sid); if (i < 0) return;
+    if (m.t === "army") { // first come, first served
+      const army = String(m.army || "");
+      if (isMulti(g)) {
+        const err = M.claimArmy(g, i, army); if (err) { this.send(ws, { t: "error", msg: err }); this.broadcast(); return; }
+        if (M.allChosen(g)) M.beginMulti(g);
+      } else {
+        if (g.phase !== "army" || g.armies[i] || !(g.pool || []).includes(army)) { this.broadcast(); return; }
+        if (g.armies.includes(army)) { this.send(ws, { t: "error", msg: `${g.names[1 - i]} already took that army. Pick a different one.` }); this.broadcast(); return; }
+        g.armies[i] = army;
+        if (g.armies.every(Boolean)) startRound(g);
+      }
+      if (g.phase === "over") this.finish(g);
+      await this.save(); this.broadcast(); return;
+    }
+    if (isMulti(g)) {
+      if (m.t === "pick") {
+        if (m.round !== g.round || m.level !== g.t.level) { this.broadcast(); return; }
+        if (!M.pickCard(g, i, cardOf(m.card))) { this.broadcast(); return; }
+        if (M.allPicked(g)) M.reveal(g, s.stats);
+      } else if (m.t === "call") { if (!M.callIn(g, i, cardOf(m.card), s.stats)) return; }
+      else if (m.t === "repair") { if (!M.repair(g, i, cardOf(m.card))) return; }
+      else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round) return; M.nextRound(g); }
+      else if (m.t === "siege") { if (m.round !== g.round || !M.toSiege(g)) return; }
+      else return;
+      if (g.phase === "over" && !g.counted) this.finish(g);
+      await this.save(); this.broadcast(); return;
+    }
     if (m.t === "pick") {
       if (m.round !== g.round || m.level !== g.t.level) { this.broadcast(); return; }
       if (!pickCard(g, i, m.card | 0)) { this.broadcast(); return; }
@@ -155,23 +265,24 @@ export class Classroom extends DurableObject {
       if (!sameText(m.pw, pw)) { this.send(ws, { t: "error", fatal: true, msg: "Wrong password." }); return; }
       if (!s.created) {
         if (!m.create) { this.send(ws, { t: "error", fatal: true, msg: "There's no class with that code yet. Use Create a class instead." }); return; }
-        s.created = true; s.createdAt = Date.now(); await this.save();
+        s.created = true; s.createdAt = Date.now(); await this.save(); await this.listSelf();
       }
       a.authed = true; ws.serializeAttachment(a);
       this.send(ws, this.teacherSnapshot()); return;
     }
     if (!a.authed) return;
     if (m.t === "pair") {
-      const A = s.students[m.a], B = s.students[m.b];
-      if (!A || !B || A === B || this.busy(A) || this.busy(B) || this.tourPlaying(A) || this.tourPlaying(B)) { this.send(ws, { t: "error", msg: "Those two students can't be paired right now." }); return; }
-      this.pairUp(A, B);
+      const ids = Array.isArray(m.sids) ? m.sids : [m.a, m.b];
+      const list = [...new Set(ids)].map(x => s.students[x]);
+      if (list.length < 2 || list.length > 4 || list.some(x => !x || this.busy(x) || this.tourPlaying(x))) { this.send(ws, { t: "error", msg: "Those students can't start a game right now." }); return; }
+      this.startGame(list, s.settings);
     } else if (m.t === "autopair") {
       const online = this.onlineSids();
       const free = shuffle(Object.values(s.students).filter(x => online.has(x.sid) && !this.busy(x) && !this.tourPlaying(x)));
-      for (let k = 0; k + 1 < free.length; k += 2) this.pairUp(free[k], free[k + 1]);
+      for (const grp of groupUp(free, s.settings.size || 2)) this.startGame(grp, s.settings);
     } else if (m.t === "end") {
       const g = s.games[m.gid]; if (!g || g.phase === "over") return;
-      endGame(g, "teacher"); this.finish(g);
+      endAny(g, "teacher"); this.finish(g);
     } else if (m.t === "remove") {
       const st = s.students[m.sid]; if (!st) return;
       const g = st.gameId && s.games[st.gameId];
@@ -181,7 +292,7 @@ export class Classroom extends DurableObject {
         const tm = g && g.tm && T.matches[g.tm];
         if (tm && !tm.winner) tm.force = tm.a === st.sid ? tm.b : tm.a;
       }
-      if (g && g.phase !== "over") { endGame(g, "teacher"); this.finish(g); }
+      if (g && g.phase !== "over") { endAny(g, "teacher"); this.finish(g); }
       delete s.students[m.sid];
       for (const w of this.ctx.getWebSockets("student")) { const x = w.deserializeAttachment(); if (x && x.sid === m.sid) { this.send(w, { t: "error", fatal: true, msg: "Your teacher removed you from the class." }); try { w.close(1000, "removed"); } catch {} } }
       this.cleanupGames();
@@ -193,7 +304,7 @@ export class Classroom extends DurableObject {
         delete s.accounts[key];
         for (const st of Object.values(s.students).filter(x => x.account === key)) {
           const g = st.gameId && s.games[st.gameId];
-          if (g && g.phase !== "over") { endGame(g, "teacher"); this.finish(g); }
+          if (g && g.phase !== "over") { endAny(g, "teacher"); this.finish(g); }
           delete s.students[st.sid];
           for (const w of this.ctx.getWebSockets("student")) { const x = w.deserializeAttachment(); if (x && x.sid === st.sid) { this.send(w, { t: "error", fatal: true, msg: "This guest login was removed." }); try { w.close(1000, "removed"); } catch {} } }
         }
@@ -215,13 +326,13 @@ export class Classroom extends DurableObject {
       const T = s.tour; if (!T || T.status !== "running") return;
       const tm = T.matches[m.mid]; if (!tm || tm.winner || (m.sid !== tm.a && m.sid !== tm.b)) return;
       const g = tm.gameId && s.games[tm.gameId];
-      if (g && g.phase !== "over") { tm.force = m.sid; endGame(g, "teacher"); this.finish(g); }
+      if (g && g.phase !== "over") { tm.force = m.sid; endAny(g, "teacher"); this.finish(g); }
       else { tm.note = "advanced"; this.resolveMatch(tm, m.sid); }
     } else if (m.t === "tcancel") {
       const T = s.tour; if (!T) return;
       const wasRunning = T.status === "running";
       T.status = "cancelled";
-      if (wasRunning) for (const g of Object.values(s.games)) if (g.tm && g.phase !== "over") { endGame(g, "teacher"); this.finish(g); }
+      if (wasRunning) for (const g of Object.values(s.games)) if (g.tm && g.phase !== "over") { endAny(g, "teacher"); this.finish(g); }
       s.tour = null;
     } else if (m.t === "rename") {
       const st = s.students[m.sid], name = cleanName(m.name); if (!st || !name) return;
@@ -230,7 +341,8 @@ export class Classroom extends DurableObject {
       for (const h of s.history) if (h.sids) { const i = h.sids.indexOf(st.sid); if (i >= 0) h.names[i] = name; }
       if (s.tour && s.tour.names[st.sid]) s.tour.names[st.sid] = name;
     } else if (m.t === "settings") {
-      s.settings.armyView = !!m.armyView;
+      if ("armyView" in m) s.settings.armyView = !!m.armyView;
+      if ("game" in m || "size" in m) Object.assign(s.settings, cleanPref("game" in m ? m.game : s.settings.game, "size" in m ? m.size : s.settings.size));
     } else if (m.t === "clear") {
       s.history = []; s.stats = emptyStats();
       for (const st of Object.values(s.students)) { st.games = 0; st.wins = 0; }
@@ -240,11 +352,14 @@ export class Classroom extends DurableObject {
 
   // ---------- helpers ----------
   busy(st) { const g = st.gameId && this.s.games[st.gameId]; return !!(g && g.phase !== "over"); }
-  pairUp(A, B, target = 10) {
-    const s = this.s, id = rid(8);
-    const [p0, p1] = Math.random() < 0.5 ? [A, B] : [B, A];
-    s.games[id] = createGame(id, [p0.sid, p1.sid], [p0.name, p1.name], target);
-    p0.gameId = id; p1.gameId = id;
+  // start a game for 2-4 students. pref.game: "base" or "sf". 2-player Base uses the classic engine.
+  startGame(list, pref, target) {
+    const s = this.s, id = rid(8), ps = shuffle(list.slice());
+    const sids = ps.map(x => x.sid), names = ps.map(x => x.name), game = (pref && pref.game) || "base";
+    s.games[id] = game === "base" && ps.length === 2
+      ? createGame(id, sids, names, target || 10, { pool: M.BASE_ARMIES })
+      : M.createMulti(id, sids, names, { sf: game === "sf", target: ps.length === 2 && target ? target : undefined });
+    for (const p of ps) p.gameId = id;
     this.cleanupGames();
     return id;
   }
@@ -253,10 +368,11 @@ export class Classroom extends DurableObject {
     for (const id of Object.keys(s.games)) if (!used.has(id)) delete s.games[id];
   }
   finish(g) {
-    const s = this.s, w = winnerOf(g);
+    if (g.counted) return; g.counted = true;
+    const s = this.s, w = winnerAny(g);
     s.stats.games++;
     g.sids.forEach((sid, i) => { const st = s.students[sid]; if (st) { st.games++; if (w === i) st.wins++; } });
-    s.history.unshift({ id: g.id, sids: g.sids.slice(), names: g.names.slice(), score: g.score, winner: w, rounds: g.round, why: g.final.why, endedAt: g.endedAt, startedAt: g.startedAt, tour: !!g.tm });
+    s.history.unshift({ id: g.id, sids: g.sids.slice(), names: g.names.slice(), armies: (g.armies || []).slice(), sf: !!g.sf, score: g.score, winner: w, rounds: g.round, why: g.final.why, endedAt: g.endedAt, startedAt: g.startedAt, tour: !!g.tm });
     if (s.history.length > 200) s.history.length = 200;
     this.tourGameOver(g);
   }
@@ -267,9 +383,10 @@ export class Classroom extends DurableObject {
   tourPlaying(st) { const T = this.s.tour; return !!(T && T.status === "running" && T.names[st.sid] && !T.places[st.sid]); }
   startTour(target) {
     const s = this.s, online = this.onlineSids();
+    if ((s.settings.size || 2) !== 2) return "Tournaments use 2-player games. Set Players per game to 2 first.";
     const players = shuffle(Object.values(s.students).filter(x => online.has(x.sid) && !this.busy(x)));
     if (players.length < 2) return "A tournament needs at least 2 students online who aren't in a game.";
-    const T = s.tour = { id: rid(6), status: "running", target, n: players.length, rounds: Math.ceil(Math.log2(players.length)),
+    const T = s.tour = { id: rid(6), status: "running", target, game: s.settings.game || "base", n: players.length, rounds: Math.ceil(Math.log2(players.length)),
       startedAt: Date.now(), endedAt: null, names: {}, out: {}, byes: {}, places: {}, groups: [], matches: {} };
     for (const p of players) { T.names[p.sid] = p.name; p.gameId = null; }
     this.cleanupGames();
@@ -303,14 +420,14 @@ export class Classroom extends DurableObject {
     const oa = T.out[m.a] || !s.students[m.a], ob = T.out[m.b] || !s.students[m.b];
     if (oa || ob) { m.note = "forfeit"; this.resolveMatch(m, oa && ob ? (Math.random() < 0.5 ? m.a : m.b) : oa ? m.b : m.a); return; }
     m.games++;
-    const id = this.pairUp(s.students[m.a], s.students[m.b], T.target);
+    const id = this.startGame([s.students[m.a], s.students[m.b]], { game: T.game || "base" }, T.target);
     s.games[id].tm = m.id; m.gameId = id;
   }
   tourGameOver(g) {
     const T = this.s.tour; if (!T || T.status !== "running" || !g.tm) return;
     const m = T.matches[g.tm]; if (!m || m.winner || m.gameId !== g.id) return;
     m.score = g.score.slice(); m.scoreSids = g.sids.slice();
-    const wi = winnerOf(g), w = m.force || (wi >= 0 ? g.sids[wi] : null);
+    const wi = winnerAny(g), w = m.force || (wi >= 0 ? g.sids[wi] : null);
     if (m.force) m.note = "advanced";
     m.force = null;
     if (!w) { m.note = "tie"; this.startMatch(m); return; } // tied: play it again
@@ -348,16 +465,19 @@ export class Classroom extends DurableObject {
     const T = this.s.tour;
     return Object.entries(T.places).sort((a, b) => a[1] - b[1]).map(([sid, place]) => ({ name: T.names[sid], place, out: !!T.out[sid] }));
   }
-  matchmake() { // pair the two guests who have been waiting longest
-    const online = this.onlineSids();
+  matchmake() { // guests who picked the same version and number of players play each other, longest waiting first
+    const online = this.onlineSids(), byPref = {};
     const q = Object.values(this.s.students).filter(x => x.queued && online.has(x.sid) && !this.busy(x)).sort((a, b) => a.queued - b.queued);
-    for (let k = 0; k + 1 < q.length; k += 2) { q[k].queued = null; q[k + 1].queued = null; this.pairUp(q[k], q[k + 1]); }
+    for (const x of q) { const p = cleanPref(x.pref && x.pref.game, x.pref && x.pref.size), k = p.game + p.size; (byPref[k] = byPref[k] || { p, list: [] }).list.push(x); }
+    for (const { p, list } of Object.values(byPref))
+      for (let k = 0; k + p.size <= list.length; k += p.size) { const grp = list.slice(k, k + p.size); grp.forEach(x => { x.queued = null; }); this.startGame(grp, p); }
   }
   lobbyFor(st, online) {
     if (!this.isGuestRoom()) return null;
+    const desc = x => { const p = cleanPref(x.pref && x.pref.game, x.pref && x.pref.size); return `${p.game === "sf" ? "Special Forces" : p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`; };
     const others = Object.values(this.s.students).filter(x => x.sid !== st.sid && online.has(x.sid))
-      .map(x => ({ name: x.name, status: this.busy(x) ? "playing a game" : x.queued ? "looking for a game" : "on the menu" }));
-    return { queued: !!st.queued, others };
+      .map(x => ({ name: x.name, status: this.busy(x) ? "playing a game" : x.queued ? `looking for a game (${desc(x)})` : "on the menu", pref: x.queued ? cleanPref(x.pref && x.pref.game, x.pref && x.pref.size) : null }));
+    return { queued: !!st.queued, pref: st.pref ? cleanPref(st.pref.game, st.pref.size) : null, others };
   }
   onlineSids() {
     const set = new Set();
@@ -372,7 +492,7 @@ export class Classroom extends DurableObject {
     }) : null;
     return { t: "class", code: s.code, guestRoom: this.isGuestRoom(), accounts,
       students: Object.values(s.students).map(x => ({ sid: x.sid, name: x.name, queued: !!x.queued, online: online.has(x.sid), gameId: x.gameId, busy: this.busy(x), tour: this.tourPlaying(x), games: x.games, wins: x.wins })),
-      games: Object.values(s.games).map(g => ({ ...teacherView(g), tm: g.tm || null })), history: s.history.slice(0, 60), stats: s.stats, settings: s.settings,
+      games: Object.values(s.games).map(g => ({ ...(isMulti(g) ? M.teacherMulti(g) : teacherView(g)), tm: g.tm || null })), history: s.history.slice(0, 60), stats: s.stats, settings: s.settings,
       tour: s.tour ? { ...s.tour, standings: this.standings() } : null };
   }
   send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch {} }
@@ -385,8 +505,18 @@ export class Classroom extends DurableObject {
       const x = w.deserializeAttachment(); if (!x || !x.sid) continue;
       const st = s.students[x.sid]; if (!st) continue;
       const g = st.gameId && s.games[st.gameId];
-      this.send(w, { t: "state", name: st.name, game: g ? viewFor(g, g.sids.indexOf(st.sid), { army }) : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid), lobby: this.lobbyFor(st, online) });
+      this.send(w, { t: "state", name: st.name, game: g ? (isMulti(g) ? M.viewMulti(g, g.sids.indexOf(st.sid), { army }) : viewFor(g, g.sids.indexOf(st.sid), { army })) : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid), lobby: this.lobbyFor(st, online) });
     }
   }
 }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// split students into games of about the chosen size (Melee games hold 3 or 4), never a game of 1
+function groupUp(list, size) {
+  const n = list.length; if (n < 2) return [];
+  if (size === 2) { const out = []; for (let k = 0; k + 1 < n; k += 2) out.push(list.slice(k, k + 2)); return out; }
+  let k = Math.max(1, Math.round(n / size));
+  while (Math.ceil(n / k) > 4) k++;
+  const out = Array.from({ length: k }, () => []);
+  list.forEach((x, i) => out[i % k].push(x));
+  return out.filter(g => g.length >= 2);
+}

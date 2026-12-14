@@ -19,16 +19,19 @@ export function emptyStats() {
   return { games: 0, rounds: 0, battle: 0, upset: 0, underdog: 0, sieges: 0, reinforcements: 0, stalemates: 0, siegeWins: 0, cards };
 }
 
-export function createGame(id, sids, names, target = 10) {
+export function createGame(id, sids, names, target = 10, opts = {}) {
   const g = { id, sids, names, target, decks: [army(), army()], hands: [[], []], discard: [0, 0], score: [0, 0],
-    round: 0, phase: "choose", t: null, log: [], final: null, startedAt: Date.now(), endedAt: null };
-  startRound(g);
+    round: 0, phase: "choose", t: null, log: [], final: null, startedAt: Date.now(), endedAt: null,
+    armies: opts.pool ? [null, null] : ["cobalt", "jade"], pool: opts.pool || null };
+  if (opts.pool) { g.phase = "army"; g.t = freshTable(); } // players choose their armies first
+  else startRound(g);
   return g;
 }
 function freshTable() { return { plays: [null, null], level: 0, pot: [0, 0], fd: [0, 0], hist: [], res: null, tie: null }; }
 
 export function startRound(g) {
   if (g.phase === "over") return;
+  if (g.phase === "army" && g.armies.some(a => !a)) return;
   for (const i of [0, 1]) while (g.hands[i].length < 3 && g.decks[i].length) g.hands[i].push(g.decks[i].pop());
   if (g.hands.some(h => h.length === 0)) { endGame(g, "out"); return; }
   g.round++; g.t = freshTable(); g.phase = "choose";
@@ -101,7 +104,7 @@ export function viewFor(g, i, opts = {}) {
   const t = g.t || freshTable();
   const shown = g.phase === "result" || g.phase === "siege-reveal" || (g.phase === "over" && t.plays[0] !== null && t.plays[1] !== null);
   return {
-    id: g.id, me: i, names: g.names, score: g.score, target: g.target || 10, round: g.round, phase: g.phase,
+    id: g.id, me: i, names: g.names, armies: g.armies || ["cobalt", "jade"], pool: g.pool || null, score: g.score, target: g.target || 10, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.discard, hand: g.hands[i].slice(), handN: g.hands.map(h => h.length),
     level: t.level, picked: t.plays.map(x => x !== null), myPlay: t.plays[i], plays: shown ? t.plays.slice() : null,
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 12),
@@ -112,7 +115,7 @@ export function viewFor(g, i, opts = {}) {
 // the teacher sees everything
 export function teacherView(g) {
   const t = g.t || freshTable();
-  return { id: g.id, sids: g.sids, names: g.names, score: g.score, target: g.target || 10, round: g.round, phase: g.phase,
+  return { id: g.id, sids: g.sids, names: g.names, armies: g.armies || ["cobalt", "jade"], pool: g.pool || null, score: g.score, target: g.target || 10, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.discard, hands: g.hands, level: t.level, plays: t.plays,
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 8), startedAt: g.startedAt, endedAt: g.endedAt };
 }
