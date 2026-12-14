@@ -34,3 +34,63 @@ b.c{color:var(--cob)} b.j{color:var(--jade)}
 .lh{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:10.5px;letter-spacing:.16em;color:var(--dim)}
 .lr{font-weight:700;margin-top:2px}
 .le.upset .lr,.le.underdog .lr,.le.siege .lr,.le.reinforcements .lr{color:var(--red)}
+/* ----- army picker ----- */
+.apick{max-width:1060px;margin:24px auto;padding:22px 24px;text-align:center}
+.apick h2{margin:4px 0;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:32px;letter-spacing:.04em;color:var(--olv)}
+.atiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;margin-top:16px}
+.atile{position:relative;border:2px solid var(--ac);border-radius:12px;background:#fff;padding:12px 10px 14px;cursor:pointer;font:inherit;color:var(--ink);transition:transform .15s,box-shadow .15s}
+.atile:not([disabled]):hover{transform:translateY(-4px);box-shadow:0 10px 18px rgba(0,0,0,.25)}
+.atile[disabled]{cursor:default}
+.atile img{width:84px;height:118px;border-radius:7px;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+.atile .an{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:26px;font-weight:900;letter-spacing:.05em;color:var(--ac);margin-top:6px}
+.atile .au{font-size:12.5px;color:var(--dim)}
+.atile .asp{display:flex;flex-direction:column;gap:2px;margin-top:8px;font-size:13px;font-weight:700;color:#7a5c0c}
+.atile .ast{font-size:12px;color:var(--dim);margin-top:4px;font-style:italic}
+.atile .aby{margin-top:8px;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--dim)}
+.atile .aby.go2{color:#fff;background:var(--ac);border-radius:6px;padding:5px 0}
+.atile.taken{opacity:.42;filter:grayscale(.7)} .atile.mine{opacity:1;filter:none;box-shadow:0 0 0 4px var(--ac)}
+.atile.mine .aby{color:var(--ac)}
+/* ----- Melee / Special Forces table ----- */
+.mboard{padding:16px}
+.seats{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.seats.n3{grid-template-columns:repeat(3,minmax(0,1fr))} .seats.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.seat{background:#fff;border:1.5px solid var(--line);border-top:6px solid var(--ac);border-radius:10px;padding:10px 12px;min-width:0}
+.seat.me{box-shadow:0 0 0 2px var(--ac) inset}
+.seat .sh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.seat .snm{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;font-size:22px;letter-spacing:.04em;line-height:1;color:var(--ac);word-break:break-word}
+.seat .arm{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:var(--dim);margin-top:2px}
+.seat .stag{background:var(--ac);color:#fff;border-radius:8px 18px 18px 8px;padding:2px 10px;white-space:nowrap}
+.seat .stag span{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:28px;font-weight:900} .seat .stag small{font-size:11px;opacity:.85}
+.splay{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;min-height:160px;align-items:center;margin:10px 0 4px}
+.card.mid{width:108px;height:151px;border-radius:9px}
+.mslot{width:108px;height:151px;border:2px dashed #c9bf9f;border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:12px}
+.slotc{position:relative} .slotc span{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.14em;color:#fff;text-shadow:0 1px 3px #000}
+.called{width:100%;text-align:center;font-size:12px;font-weight:700;color:#7a5c0c}
+.acting{font-size:12.5px;font-weight:700;color:#7a5c0c;text-align:center}
+.shand{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;min-height:20px}
+.seat .counts{margin-top:8px;font-size:12px}
+.mcenter{text-align:center;padding:14px 8px 4px}
+.mcenter .detail{max-width:760px;margin:8px auto 0;text-align:left;font-size:14px;line-height:1.5}
+.mcenter .bl{padding:2px 0;border-top:1px dotted var(--line)}
+.mcenter .note{color:#7a5c0c;font-weight:600}
+.myarea{margin-top:12px;border-top:2px solid var(--line);padding-top:12px}
+.myarea .hand .card{width:110px;height:154px}
+.intel{margin-top:10px;padding:8px 12px;border:1.5px dashed #c9a227;border-radius:9px;background:#fbf6e3;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.actbox{margin:10px auto 0;padding:12px 14px;border:2px solid #c9a227;border-radius:10px;background:#fbf6e3;max-width:760px}
+.actbox .hand{justify-content:center}
+.sphelp{font-size:12.5px;color:#7a5c0c;margin-top:6px}
+@media (max-width:900px){.seats.n3,.seats.n4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.seats,.seats.n3,.seats.n4{grid-template-columns:1fr}}
+/* guests: version choice */
+.vchoice{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:6px 0}
+.vchoice button{border:2px solid var(--olv);background:#fff;color:var(--olv);border-radius:10px;padding:10px 16px;font-size:16px;font-weight:700;cursor:pointer}
+.vchoice button.on{background:var(--olv);color:var(--paper)}
+.vchoice small{display:block;font-weight:400;font-size:12px;opacity:.85}
+/* card zoom */
+.zoom{position:fixed;z-index:200;pointer-events:none;background:rgba(20,26,18,.88);padding:10px 10px 8px;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.5);text-align:center}
+.zoom img{display:block;width:288px;height:403px;border-radius:12px}
+.zoom div{color:#F3EEE1;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.12em;margin-top:6px;text-transform:uppercase}
+.zoom.center{left:50%;top:50%;transform:translate(-50%,-50%)}
+.zoom.center img{width:min(78vw,330px);height:auto}
+img.card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.seat .counts{display:flex;gap:14px;color:var(--dim)} .seat .counts b{color:var(--ink)}

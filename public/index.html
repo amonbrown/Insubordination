@@ -13,7 +13,7 @@ main{padding:0 22px 22px}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px}
 .board{display:grid;grid-template-columns:220px minmax(0,1fr) 220px;overflow:hidden;min-height:540px}
 .side{padding:18px 16px}
-#side0{border-right:4px solid var(--cob)} #side1{border-left:4px solid var(--jade)}
+#side0{border-right:4px solid var(--c0,var(--cob))} #side1{border-left:4px solid var(--c1,var(--jade))}
 .nm{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;font-size:28px;letter-spacing:.04em;line-height:1;word-break:break-word}
 .nm.cobalt{color:var(--cob)} .nm.jade{color:var(--jade)}
 .you{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;background:var(--olv);color:var(--paper);padding:2px 6px;border-radius:4px;vertical-align:5px}
@@ -91,7 +91,7 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 .helpbtn{border:1.5px solid var(--line);background:transparent;color:var(--paper);border-radius:7px;padding:7px 12px;font-size:13px;cursor:pointer;margin-left:6px}
 @media (max-width:720px){.rules2{grid-template-columns:1fr}}
 @media (max-width:1050px){.wrap{grid-template-columns:1fr} aside{max-height:none;min-height:0}}
-@media (max-width:720px){.board{grid-template-columns:1fr} #side0{border-right:0;border-bottom:4px solid var(--cob)} #side1{border-left:0;border-top:4px solid var(--jade)} .card.big,.slot{width:120px;height:168px}}
+@media (max-width:720px){.board{grid-template-columns:1fr} #side0{border-right:0;border-bottom:4px solid var(--c0,var(--cob))} #side1{border-left:0;border-top:4px solid var(--c1,var(--jade))} .card.big,.slot{width:120px;height:168px}}
 </style></head>
 <body>
 <header><div><div class="kick">CLASSROOM BATTLES</div><h1>INSUBORDINATION</h1></div><div id="who" class="status"></div><div id="net"></div></header>
@@ -99,7 +99,7 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 <script src="/common.js"></script>
 <script>
 const app = document.getElementById("app");
-let guest = null, howOpen = false, galleryOpen = false, lobby = null, ws = null, code = "", myName = "", state = null, tour = null, held = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
+let gpref = { game: "base", size: 2 }, myPicks = [], guest = null, howOpen = false, galleryOpen = false, lobby = null, ws = null, code = "", myName = "", state = null, tour = null, held = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
 
 function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
 function load(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
@@ -153,20 +153,28 @@ function guestMenu() {
   const others = L.others.length ? `Also here: ${L.others.map(o => `<b>${esc(o.name)}</b> (${o.status})`).join(", ")}` : "Nobody else is logged in right now.";
   app.innerHTML = `<div class="panel wait gmenu"><div class="kick2">SPECIAL GUEST</div><h2>WELCOME, ${esc(myName).toUpperCase()}</h2>
     ${record && record.games ? `<p class="muted">Your record: ${record.wins} win${record.wins === 1 ? "" : "s"}, ${record.games - record.wins} loss${record.games - record.wins === 1 ? "" : "es"}</p>` : ""}
+    ${L.queued ? "" : `<div class="kick2" style="margin-top:14px">1. PICK A GAME</div>
+    <div class="vchoice">${[["base", "Base game", "the classic rules"], ["sf", "Special Forces", "8 armies with special cards"]].map(([k, t, d]) => `<button data-vg="${k}" class="${gpref.game === k ? "on" : ""}">${t}<small>${d}</small></button>`).join("")}</div>
+    <div class="kick2" style="margin-top:10px">2. HOW MANY PLAYERS?</div>
+    <div class="vchoice">${[2, 3, 4].map(k => `<button data-vs="${k}" class="${gpref.size === k ? "on" : ""}">${k} players<small>${k === 2 ? "one on one" : "Melee: everyone at once"}${waitingFor(L, gpref.game, k)}</small></button>`).join("")}</div>`}
     <div class="gbtns">
-      ${L.queued ? `<button class="big" id="gCancel">Looking for an opponent<span class="dots"></span><small>Click to stop looking</small></button>`
-                 : `<button class="big" id="gPlay">▶ Play a game<small>We'll match you with another guest</small></button>`}
+      ${L.queued ? `<button class="big" id="gCancel">Looking for ${L.pref && L.pref.size > 2 ? L.pref.size - 1 + " other players" : "an opponent"}<span class="dots"></span><small>${L.pref ? esc(prefLabel(L.pref)) + " · " : ""}Click to stop looking</small></button>`
+                 : `<button class="big" id="gPlay">▶ Play: ${esc(prefLabel(gpref))}<small>We'll match you with ${gpref.size === 2 ? "another guest" : (gpref.size - 1) + " other guests"} who picked the same game</small></button>`}
       <button id="gHow">How to play<small>The rules, step by step</small></button>
       <button id="gWho">Who beats who<small>Which card wins</small></button>
       <button id="gArmy" style="grid-column:1/-1">View my army<small>All 22 cards in your deck</small></button>
     </div>
     <p class="who-here">${others}</p></div>`;
   const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
-  on("gPlay", () => send({ t: "queue" })); on("gCancel", () => send({ t: "unqueue" }));
+  on("gPlay", () => send({ t: "queue", game: gpref.game, size: gpref.size })); on("gCancel", () => send({ t: "unqueue" }));
+  app.querySelectorAll("[data-vg]").forEach(b => b.onclick = () => { gpref.game = b.dataset.vg; store("insub-gpref", JSON.stringify(gpref)); render(); });
+  app.querySelectorAll("[data-vs]").forEach(b => b.onclick = () => { gpref.size = +b.dataset.vs; store("insub-gpref", JSON.stringify(gpref)); render(); });
   on("gHow", () => { howOpen = true; render(); }); on("gWho", () => { rulesOpen = true; render(); });
   on("gArmy", () => { galleryOpen = true; render(); });
   bindRules(0); bindHow(); bindGallery();
 }
+function prefLabel(p) { return `${p.game === "sf" ? "Special Forces" : p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`; }
+function waitingFor(L, game, size) { const k = (L.others || []).filter(o => o.pref && o.pref.game === game && o.pref.size === size).length; return k ? ` · ${k} waiting` : ""; }
 function howHTML() {
   const img = r => `<img src="${cardSrc(0, r)}" alt="${rank(r)}">`;
   return `<div class="overlay" id="howOv"><div class="panel army howto" role="dialog" aria-label="How to play">
@@ -184,6 +192,8 @@ function howHTML() {
     <div class="surp">${img(3)}<span>A <b>Sniper</b> beats the Colonel or Captain.</span></div>
     <div class="surp">${img(4)}<span>A <b>Corporal</b> that wins scores 2 (the underdog).</span></div>
     <p><b>Same card on both sides?</b> That's a <b>siege</b>. Each side puts 2 cards face down and plays again. The winner scores 2 points, or 3 if it ties again.</p>
+    <p><b>Melee (3 or 4 players):</b> everyone plays a card at once. The lowest card on the table is the <b>target</b>, and every other player battles it. First to 12 points (14 with 4 players) wins.</p>
+    <p><b>Special Forces:</b> each army has two gold special cards with a power printed on them. Hover over a card (or press and hold it on a phone) to read it.</p>
     <p class="muted">Not sure who wins? Click <b>Who beats who</b> any time.</p>
   </div></div>`;
 }
@@ -231,13 +241,26 @@ function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 // keep the game moving: after a result or a tie is shown, ask the server to continue
 function reconcile() {
   const g = state; clearTimeout(timers.next); clearTimeout(timers.siege);
-  if (!g) { myPick = null; return; }
+  if (!g) { myPick = null; myPicks = []; return; }
+  if (g.multi) {
+    if (myPicks.length && (g.picked[g.me] || (g.myPlay || []).length >= myPicks.length || !(g.phase === "choose" || g.phase === "siege"))) myPicks = [];
+    const wait = g.res && ((g.res.notes || []).length + (g.res.battles || []).length) > 3 ? 5200 : 3600;
+    if (g.phase === "result") timers.next = setTimeout(() => send({ t: "next", round: g.round }), wait);
+    if (g.phase === "siege-reveal") timers.siege = setTimeout(() => send({ t: "siege", round: g.round }), 2600);
+    return;
+  }
   if (myPick && (myPick.round !== g.round || myPick.level !== g.level || g.picked[g.me])) myPick = null;
   if (g.phase === "result") timers.next = setTimeout(() => send({ t: "next", round: g.round }), 3200);
   if (g.phase === "siege-reveal") timers.siege = setTimeout(() => send({ t: "siege", round: g.round }), 2200);
 }
 function pick(c) {
-  const g = state; if (!g || !(g.phase === "choose" || g.phase === "siege") || g.picked[g.me] || myPick) return;
+  const g = state;
+  if (g && g.multi) {
+    if (!(g.phase === "choose" || g.phase === "siege") || g.picked[g.me]) return;
+    const need = g.need[g.me] - (g.myPlay || []).length; if (myPicks.length >= need) return;
+    myPicks.push(c); send({ t: "pick", round: g.round, level: g.level, card: c }); render(); return;
+  }
+  if (!g || !(g.phase === "choose" || g.phase === "siege") || g.picked[g.me] || myPick) return;
   myPick = { round: g.round, level: g.level, card: c };
   send({ t: "pick", round: g.round, level: g.level, card: c }); render();
 }
@@ -272,7 +295,7 @@ function render() {
   if (held) {
     const T = tour, nxt = state;
     const opp = nxt ? nxt.names[1 - nxt.me] : "";
-    renderGame(held, `<div class="nextbox"><div><b>${T && T.rematch ? "It's a tie, so you play a tiebreaker rematch" : "Your next match is ready"}</b>${T && T.lo ? ` · for ${placeLabel(T.lo, T.hi)}` : ""}</div>
+    renderAny(held, `<div class="nextbox"><div><b>${T && T.rematch ? "It's a tie, so you play a tiebreaker rematch" : "Your next match is ready"}</b>${T && T.lo ? ` · for ${placeLabel(T.lo, T.hi)}` : ""}</div>
       <button class="go" id="nextMatch" style="margin-top:8px">Play ${esc(opp)} →</button></div>`);
     document.getElementById("nextMatch").onclick = () => { held = null; render(); };
     return;
@@ -293,7 +316,61 @@ function render() {
     bindRules(0);
     return;
   }
-  renderGame(g, "");
+  renderAny(g, "");
+}
+function renderAny(g, extra) {
+  useArmies(g.armies);
+  if (g.phase === "army") {
+    app.innerHTML = `${tourBar()}${armyPickHTML(g, g.me)}`;
+    app.querySelectorAll("[data-army]").forEach(b => b.onclick = () => send({ t: "army", army: b.dataset.army }));
+    bindRules(g.me); bindHow(); return;
+  }
+  return g.multi ? renderMulti(g, extra) : renderGame(g, extra);
+}
+function renderMulti(g, extra) {
+  const me = g.me, choosing = g.phase === "choose" || g.phase === "siege";
+  const left = (g.need[me] || 1) - (g.myPlay || []).length;
+  const pending = myPicks.slice((g.myPlay || []).length);
+  const hand = g.hand.slice(); for (const c of pending) { const k = hand.indexOf(c); if (k >= 0) hand.splice(k, 1); }
+  const canPick = choosing && !g.picked[me] && left - pending.length > 0;
+  const view = { ...g, myPlay: (g.myPlay || []).concat(pending), picked: g.picked.map((x, i) => x || (i === me && left - pending.length <= 0)) };
+  let mid = "";
+  const tag = g.phase === "siege" ? (g.level === 1 ? "SIEGE! " : "REINFORCEMENTS! ") : "";
+  if (choosing) {
+    const waiting = g.names.filter((_, i) => !view.picked[i] && i !== me);
+    mid = `<div class="prompt">${view.picked[me] ? `Waiting for ${waiting.map(esc).join(", ")}…` : tag + (g.need[me] === 2 ? `Wingman! Choose ${left - pending.length === 2 ? "two cards" : "one more card"}.` : g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
+  }
+  if (g.phase === "siege-reveal") {
+    const melee = g.n > 2;
+    mid = `<div class="banner">${g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!"}</div><div class="sub">${(g.tie && g.tie.notes || []).map(x => "★ " + esc(x) + "<br>").join("")}${melee ? `Every player played the same rank. Each player commits 2 cards face down and plays again. Every point is ${g.level === 1 ? "doubled" : "tripled"}.` : g.level === 1 ? "Each side commits 2 cards face down, then plays another card for 2 points." : "Tied again! 2 more cards face down, then play again for 3 points."}</div>`;
+  }
+  if (g.phase === "call") mid = `<div class="banner">SPOTTER!</div><div class="sub">The cards are revealed. A Spotter's player now calls in a card from their hand to take its place.</div>`;
+  if ((g.phase === "result" || g.phase === "over" || g.phase === "repair") && g.res) mid = `<div class="banner">${multiBanner(g)}</div><div class="detail">${multiDetail(g)}</div>` + (g.phase === "result" ? `<div class="muted small" style="margin-top:8px">Next round starting…</div>` : "");
+  if (g.phase === "over") { const [h, s2] = multiFinal(g, me); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s2}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
+  let act = "";
+  if (g.act && g.act.kind === "call") act = `<div class="actbox"><b>Your Spotter calls in a card.</b> Pick the card from your hand that replaces it (not High Command):<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Call in the ${esc(rank(c))}"`)).join("")}</div></div>`;
+  else if (g.act && g.act.kind === "repair") act = `<div class="actbox"><b>Field Repair!</b> Take one card back from your discard pile into your hand:<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Take back the ${esc(rank(c))}"`)).join("")}</div></div>`;
+  else if (g.phase === "call" || g.phase === "repair") act = `<div class="prompt" style="margin-top:8px">Waiting for ${g.acting.map(i => esc(g.names[i])).join(", ")} to ${g.phase === "call" ? "call in a card with the Spotter" : "use Field Repair"}…</div>`;
+  const intel = g.intel ? `<div class="intel"><b>${esc(g.intel.why)}:</b> ${esc(g.names[g.intel.from])} was holding ${g.intel.cards.map(c => cardImg(cardSrc(g.intel.from, c), "xs", `title="${esc(rank(c))}"`)).join("")}</div>` : "";
+  const sp = g.hand.filter(c => typeof c === "string");
+  app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel mboard">
+    <div class="rnd" style="text-align:center">${esc(gameLabel(g)).toUpperCase()} · ROUND ${g.round} · FIRST TO ${g.target}</div>
+    ${multiBoardHTML(view, { me })}
+    <div class="mcenter">${mid}${act}</div>
+    <div class="myarea"><div class="lbl" style="margin-top:0">YOUR HAND</div><div class="hand">${hand.map(c => cardImg(cardSrc(me, c), canPick ? "pick" : "", canPick ? `data-c="${c}" title="Play the ${esc(rank(c))}"` : `title="${esc(rank(c))}"`)).join("") || '<i class="muted">empty</i>'}</div>
+      ${sp.map(c => `<div class="sphelp">★ <b>${esc(rank(c))}:</b> ${esc(STEXT[c])}</div>`).join("")}${intel}
+      ${g.army ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}</div></section>
+    <aside class="panel"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, g.names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
+  if (!g.army) armyOpen = false;
+  if (armyOpen) app.insertAdjacentHTML("beforeend", armyHTML(g, g.hand));
+  app.querySelectorAll(".card.pick[data-c]").forEach(e => e.onclick = () => pick(/^\d+$/.test(e.dataset.c) ? +e.dataset.c : e.dataset.c));
+  app.querySelectorAll("[data-act]").forEach(e => e.onclick = () => { const c = /^\d+$/.test(e.dataset.act) ? +e.dataset.act : e.dataset.act; send({ t: g.act.kind, card: c }); });
+  bindRules(me); bindHow();
+  const gh = document.getElementById("gHome"); if (gh) gh.onclick = () => send({ t: "home" });
+  const ab = document.getElementById("armyBtn"); if (ab) ab.onclick = () => { armyOpen = true; render(); };
+  const close = () => { armyOpen = false; render(); };
+  const ov = document.getElementById("armyOv"); if (ov) ov.onclick = e => { if (e.target === ov) close(); };
+  const cb = document.getElementById("armyClose"); if (cb) cb.onclick = close;
 }
 function renderGame(g, extra) {
   const me = g.me, opp = 1 - me, names = g.names;
@@ -304,8 +381,8 @@ function renderGame(g, extra) {
     const mine = i === me;
     const handHTML = mine ? myHand.map(c => cardImg(cardSrc(i, c), "sm" + (canPick ? " pick" : ""), canPick ? `data-c="${c}" title="Play the ${rank(c)}"` : `title="${rank(c)}"`)).join("")
       : (g.oppHand ? g.oppHand.map(c => cardImg(cardSrc(i, c), "sm")).join("") : Array(g.handN[i] - (g.picked[i] && !g.plays ? 0 : 0)).fill(0).map(() => cardImg(backSrc(i), "sm")).join(""));
-    return `<div class="nm ${ARMY[i]}">${esc(names[i]).toUpperCase()}${mine ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${ARMY[i].toUpperCase()} ARMY</div>
-      <div class="tag ${ARMY[i]}"><span>${g.score[i]}</span><small>POINTS</small></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / (g.target || 10))}%"></div></div>
+    return `<div class="nm" style="color:${acol(i)}">${esc(names[i]).toUpperCase()}${mine ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div>
+      <div class="tag" style="background:${acol(i)}"><span>${g.score[i]}</span><small>POINTS</small></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / (g.target || 10))}%"></div></div>
       <div class="lbl">${mine ? "YOUR HAND" : "HAND"}</div><div class="hand">${handHTML || '<i class="muted">empty</i>'}</div>
       <div class="counts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div>
       ${mine && g.army ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}`;
@@ -330,7 +407,7 @@ function renderGame(g, extra) {
   if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="muted small" style="margin-top:8px">Next round starting…</div>` : "");
   if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   const sides = me === 0 ? [0, 1] : [0, 1]; // Cobalt always on the left
-  app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel board"><div class="side" id="side0">${side(0)}</div>
+  app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel board" style="--c0:${acol(0)};--c1:${acol(1)}"><div class="side" id="side0">${side(0)}</div>
     <div id="center"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="duel">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>${mid}</div>
     <div class="side" id="side1">${side(1)}</div></section>
     <aside class="panel"><h2>BATTLE LOG</h2>${logHTML(g.log, names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
@@ -385,24 +462,27 @@ function rulesHTML(me) {
       <div class="rbox"><h3>POINTS</h3><ul>
         <li><b>1</b> for a normal win</li><li><b>2</b> for an upset</li><li><b>2</b> for a winning Corporal (underdog)</li>
         <li><b>2</b> for winning a siege (same rank played), <b>3</b> for reinforcements (tied again)</li><li>First to <b>${(state && state.target) || 10}</b> wins</li></ul>
+        ${state && state.multi && state.n > 2 ? `<h3 style="margin-top:12px">MELEE</h3><ul><li>The lowest card on the table is the <b>target</b>. Everyone else battles it, and allies don't battle each other.</li><li>Two cards tie for lowest? No alliance: every card battles every other card.</li><li>A siege only happens when <b>everyone</b> plays the same rank. Points are doubled, or tripled for reinforcements.</li></ul>` : ""}
         <h3 style="margin-top:12px">CHECK A MATCHUP</h3>
         <div class="check"><select id="chkA" aria-label="First card">${opts(chk[0])}</select><span>vs</span><select id="chkB" aria-label="Second card">${opts(chk[1])}</select></div>
         <div class="verdict" id="verdict">${verdict(chk[0], chk[1])}</div></div>
-    </div></div></div>`;
+    </div>${state && state.sf ? `<div class="rbox" style="margin-top:14px"><h3>SPECIAL CARDS IN THIS GAME</h3><ul>${state.armies.filter(Boolean).map(a => SPECIALS[a].map(x => `<li><b style="color:${ARMYINFO[a].color}">${SNAME[x]}</b> (${ARMYINFO[a].name}): ${esc(STEXT[x])}</li>`).join("")).join("")}</ul></div>` : ""}</div></div>`;
 }
 // the whole army: full color = still in the draw pile, gray = in hand or already used
 function armyHTML(g, myHand) {
   const me = g.me, groups = [["HIGH COMMAND", [11, 10, 9]], ["OFFICERS", [8, 7, 6]], ["TROOPS", [5, 4]], ["SPECIAL OPS", [3, 2, 1]]];
-  const inDeck = Object.values(g.army).reduce((a, b) => a + b, 0), inHand = myHand.length, used = 22 - inDeck - inHand;
-  const row = ranks => ranks.map(r => [0, 1].map(k => cardImg(cardSrc(me, r), "sm" + (k < g.army[r] ? "" : " used"), `title="${rank(r)}: ${k < g.army[r] ? "still in your draw pile" : "in your hand or already used"}"`)).join("")).join("");
+  if (g.sf) groups.push(["SPECIAL FORCES", SPECIALS[armyOf(me)]]);
+  const total = 22 + (g.sf ? 2 : 0), inDeck = Object.values(g.army).reduce((a, b) => a + b, 0), inHand = myHand.length, used = total - inDeck - inHand;
+  const row = ranks => ranks.map(r => (typeof r === "string" ? [0] : [0, 1]).map(k => cardImg(cardSrc(me, r), "sm" + (k < (g.army[r] || 0) ? "" : " used"), `title="${rank(r)}: ${k < (g.army[r] || 0) ? "still in your draw pile" : "in your hand or already used"}"`)).join("")).join("");
   return `<div class="overlay" id="armyOv"><div class="panel army" role="dialog" aria-label="Your army">
-    <div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kick2">YOUR ${ARMY[me].toUpperCase()} ARMY</div><h2>WHO'S LEFT TO DRAW</h2></div><button class="go" id="armyClose">Close</button></div>
+    <div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kick2">YOUR ${aname(me).toUpperCase()} ARMY</div><h2>WHO'S LEFT TO DRAW</h2></div><button class="go" id="armyClose">Close</button></div>
     <div class="key"><span><b>${inDeck}</b> full color: still in your draw pile</span><span><b>${inHand}</b> in your hand</span><span><b>${used}</b> already used</span><span class="muted">Gray = in your hand or already used</span></div>
     ${groups.map(([name, ranks]) => `<div class="grp"><div class="lbl">${name}</div><div class="cards">${row(ranks)}</div></div>`).join("")}
   </div></div>`;
 }
 
 try { guest = JSON.parse(sessionStorage.getItem("insub-guest") || "null"); } catch (e) { guest = null; }
+try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && ["base", "sf"].includes(p.game) && [2, 3, 4].includes(p.size)) gpref = p; } catch (e) {}
 if (guest) { code = "guests"; myName = guest.user; connect(); render(); }
 else {
   code = load("insub-code"); myName = load("insub-name");
