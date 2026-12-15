@@ -91,7 +91,9 @@ function botsAct() {
       const k = Object.keys(g.t.act || {}).map(Number).find(x => x !== 0);
       if (k !== undefined) {
         const a = g.t.act[k], top = a.opts.slice().sort((x, y) => VAL(y) - VAL(x))[0];
-        a.kind === "burst" ? M.burst(g, k, top) : M.repair(g, k, top); moved = true;
+        if (a.kind === "peek") M.peek(g, k, a.opts[Math.floor(Math.random() * a.opts.length)]);
+        else a.kind === "burst" ? M.burst(g, k, top) : M.repair(g, k, top);
+        moved = true;
       }
     }
   }
@@ -138,6 +140,7 @@ function render() {
   const a = view.act;
   if (a && a.kind === "call") actHTML = `<div class="actbox"><b>Your Spotter calls in a card.</b> Pick the card from your hand that replaces it:<div class="hand" style="margin-top:8px">${a.opts.map(c => cardImg(cardSrc(0, c), "sm pick", `data-act="${c}" title="Call in the ${esc(rank(c))}"`)).join("")}</div></div>`;
   else if (a && a.kind === "repair") actHTML = `<div class="actbox"><b>Field Repair!</b> Take one card back from your discard pile:<div class="hand" style="margin-top:8px">${a.opts.map(c => cardImg(cardSrc(0, c), "sm pick", `data-act="${c}" title="Take back the ${esc(rank(c))}"`)).join("")}</div></div>`;
+  else if (a && a.kind === "peek") actHTML = `<div class="actbox"><b>${esc(a.why)}!</b> Players are tied for the lead. Whose hand do you want to see?<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${a.opts.map(j => `<button class="go" data-act="${j}" style="background:${acol(j)}">${esc(g.names[j])}</button>`).join("")}</div></div>`;
   else if (a && a.kind === "burst") actHTML = `<div class="actbox"><b>Sunburst!</b> Pick a card from ${esc(g.names[a.from])}'s hand for them to discard:<div class="hand" style="margin-top:8px">${a.opts.map(c => cardImg(cardSrc(a.from, c), "sm pick", `data-act="${c}" title="Discard their ${esc(rank(c))}"`)).join("")}</div></div>`;
   const intel = view.intel ? `<div class="intel"><b>${esc(view.intel.why)}:</b> ${esc(g.names[view.intel.from])} was holding ${view.intel.cards.map(c => cardImg(cardSrc(view.intel.from, c), "xs", `title="${esc(rank(c))}"`)).join("")}</div>` : "";
   const sp = g.hands[0].filter(c => typeof c === "string");
@@ -151,7 +154,7 @@ function render() {
   app.querySelectorAll(".card.pick[data-c]").forEach(e => e.onclick = () => pick(/^\d+$/.test(e.dataset.c) ? +e.dataset.c : e.dataset.c));
   app.querySelectorAll("[data-act]").forEach(e => e.onclick = () => {
     const c = /^\d+$/.test(e.dataset.act) ? +e.dataset.act : e.dataset.act;
-    act(() => a.kind === "call" ? M.callIn(g, 0, c, null) : a.kind === "burst" ? M.burst(g, 0, c) : M.repair(g, 0, c));
+    act(() => a.kind === "call" ? M.callIn(g, 0, c, null) : a.kind === "peek" ? M.peek(g, 0, c) : a.kind === "burst" ? M.burst(g, 0, c) : M.repair(g, 0, c));
   });
   const nb = document.getElementById("nextBtn"); if (nb) nb.onclick = next;
   const a2 = document.getElementById("again2"); if (a2) a2.onclick = newGame;

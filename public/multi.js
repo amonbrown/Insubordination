@@ -16,10 +16,10 @@ const POW = { FLAG: "flag", HOLD: "hold", VINES: "vines", SCOUT: "scout", PHANTO
   INTERCEPT: "intercept", LIGHTNING: "lightning", TRAP: "trap", FIELD: "field", DIVE: "dive", WING: "wing",
   LANDSLIDE: "landslide", CORNER: "corner", FLARE: "flare", SUNBURST: "sunburst", THORNS: "thorns", ROSEGUARD: "nosniper", SUNRISE: "sunrise", RESCUE: "rescue",
   OLDTRICK: "oldtrick", VETERAN: "veteran", KINGSGUARD: "nospy", CROWN: "crown", FANFARE: "fanfare", REVEILLE: "reveille", LIGHTARMOR: "lightarmor", TITAN: "titan" };
-export const SNAME = { FLAG: "Flagship", HOLD: "Hold the Line", VINES: "Vines", SCOUT: "Scout", PHANTOM: "Phantom", SWAP: "Spotter", MIRAGE: "Mirage", SAND: "Sandstorm",
+export const SNAME = { FLAG: "Flagship", HOLD: "Naval Blockade", VINES: "Vines", SCOUT: "Scout", PHANTOM: "Phantom", SWAP: "Spotter", MIRAGE: "Mirage", SAND: "Sandstorm",
   STEAM: "Steamroller", BLITZ: "Blitz", INTERCEPT: "Intercept", LIGHTNING: "Lightning Strike", TRAP: "Booby Trap", FIELD: "Field Repair", DIVE: "Dive Bomb", WING: "Wingman",
-  LANDSLIDE: "Landslide", CORNER: "Cornerstone", FLARE: "Flare", SUNBURST: "Sunburst", THORNS: "Thorns", ROSEGUARD: "Rose Guard", SUNRISE: "Sunrise", RESCUE: "Rescue",
-  OLDTRICK: "Old Trick", VETERAN: "Veteran", KINGSGUARD: "King's Guard", CROWN: "Crown", FANFARE: "Fanfare", REVEILLE: "Reveille", LIGHTARMOR: "Light Armor", TITAN: "Titan" };
+  LANDSLIDE: "Rampart Drop", CORNER: "Cornerstone", FLARE: "Flare", SUNBURST: "Sunburst", THORNS: "Thorns", ROSEGUARD: "Rose Guard", SUNRISE: "Sunrise", RESCUE: "Rescue",
+  OLDTRICK: "Old Trick", VETERAN: "Veteran", KINGSGUARD: "King's Guard", CROWN: "Crown", FANFARE: "Fanfare", REVEILLE: "Reveille", LIGHTARMOR: "Light Armor", TITAN: "Anvil" };
 const N = { 1: "Saboteur", 2: "Spy", 3: "Sniper", 4: "Corporal", 5: "Sergeant", 6: "Lieutenant", 7: "Captain", 8: "Colonel", 9: "General", 10: "Marshal", 11: "Commander" };
 export const cname = c => typeof c === "string" ? SNAME[c] || c : N[c] || "?";
 export const TARGET = { 2: 10, 3: 12, 4: 14 };
@@ -192,9 +192,8 @@ export function reveal(g, st) {
       f.powers = f.powers.filter(p => p !== "intercept").concat(o.powers); o.powers = []; if (o.rank === null) o.rank = 0;
     } else {
       f.powers = f.powers.filter(p => p !== "intercept");
-      const j = spyTarget(g, i);
-      g.intel[i] = { from: j, cards: g.hands[j].slice(), why: "Wiretap" };
-      t.notes.push(`${g.names[i]}'s Intercept finds nothing to steal, so it wiretaps ${g.names[j]}'s hand.`);
+      t.notes.push(`${g.names[i]}'s Intercept finds nothing to steal, so it wiretaps the leader's hand.`);
+      spyLook(g, i, "Wiretap", "Wiretap");
     }
   }
   // 3. Spotter: its player calls in a card from their hand (not High Command)
@@ -207,6 +206,14 @@ export function reveal(g, st) {
   });
   if (Object.keys(act).length) { t.act = act; g.phase = "call"; return; }
   return afterCalls(g, st);
+}
+function spyCands(g, i) { // every opponent tied for the most points
+  const o = [...Array(g.n).keys()].filter(j => j !== i), top = Math.max(...o.map(j => g.score[j])); return o.filter(j => g.score[j] === top);
+}
+function spyLook(g, i, why, who) { // show the leader's hand now, or ask which tied leader to look at (between rounds)
+  const c = spyCands(g, i);
+  if (c.length === 1) { const j = c[0]; g.intel[i] = { from: j, cards: g.hands[j].slice(), why }; g.t.notes.push(`${g.names[i]}'s ${who} sees ${g.names[j]}'s hand.`); }
+  else { g.fx[i].peek = { opts: c, why }; g.t.notes.push(`${g.names[i]}'s ${who}: ${c.map(j => g.names[j]).join(" and ")} are tied for the lead, so ${g.names[i]} picks whose hand to see.`); }
 }
 function spyTarget(g, i) { // who a Scout or Wiretap looks at: the only opponent, or the leading opponent in Melee
   let best = -1; for (let j = 0; j < g.n; j++) if (j !== i && (best < 0 || g.score[j] > g.score[best])) best = j; return best;
@@ -230,8 +237,7 @@ function afterCalls(g, st) {
   const t = g.t, n = g.n, fs = t.fs, melee = n > 2;
   // 4. Scout shows a hand
   for (let i = 0; i < n; i++) for (const f of fs[i]) if (has(f, "scout") || has(f, "flare")) {
-    const j = spyTarget(g, i); g.intel[i] = { from: j, cards: g.hands[j].slice(), why: "Scout" };
-    t.notes.push(`${g.names[i]}'s Scout sees ${g.names[j]}'s hand.`);
+    spyLook(g, i, "Scout", has(f, "flare") ? "Flare" : "Scout");
   }
   // Booby Trap has no rank: rank 0 in 2-player, counts as a Sergeant in Melee when finding the target
   for (const l of fs) for (const f of l) if (f.rank === null && has(f, "trap")) f.rank = melee ? 5 : 0;
@@ -316,6 +322,7 @@ function pendingActs(g) {
     const opts = [...new Set(g.disc[i].filter(c => c !== "FIELD"))];
     if (opts.length) act[i] = { kind: "repair", opts };
   }
+  for (let i = 0; i < g.n; i++) if (!act[i] && g.fx[i].peek) { act[i] = { kind: "peek", opts: g.fx[i].peek.opts, why: g.fx[i].peek.why }; g.fx[i].peek = null; }
   for (let i = 0; i < g.n; i++) while (!act[i] && g.fx[i].burst && g.fx[i].burst.length) {
     const j = g.fx[i].burst.shift();
     if (g.hands[j].length) act[i] = { kind: "burst", from: j, opts: [...new Set(g.hands[j])] };
@@ -335,6 +342,11 @@ export function repair(g, i, c) {
   const t = g.t; if (g.phase !== "repair" || !t.act || !t.act[i] || t.act[i].kind !== "repair") return false;
   const k = g.disc[i].indexOf(c); if (k < 0 || c === "FIELD") return false;
   g.disc[i].splice(k, 1); g.hands[i].push(c); actDone(g, i);
+  return true;
+}
+export function peek(g, i, j) { // Scout, Flare or Wiretap: pick which tied leader shows you their hand
+  const t = g.t; if (g.phase !== "repair" || !t.act || !t.act[i] || t.act[i].kind !== "peek" || !t.act[i].opts.includes(j)) return false;
+  g.intel[i] = { from: j, cards: g.hands[j].slice(), why: t.act[i].why }; actDone(g, i);
   return true;
 }
 export function burst(g, i, c) { // Sunburst: the winner picks a card from the loser's hand to discard

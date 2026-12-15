@@ -24,14 +24,14 @@ const SPECIALS = { cobalt: ["FLAG", "HOLD"], jade: ["VINES", "SCOUT"], amber: ["
   garnet: ["STEAM", "BLITZ"], amethyst: ["INTERCEPT", "LIGHTNING"], turquoise: ["DIVE", "WING"], copper: ["TRAP", "FIELD"],
   slate: ["LANDSLIDE", "CORNER"], citrine: ["FLARE", "SUNBURST"], tourmaline: ["THORNS", "ROSEGUARD"], sunstone: ["SUNRISE", "RESCUE"],
   bronze: ["OLDTRICK", "VETERAN"], gold: ["KINGSGUARD", "CROWN"], brass: ["FANFARE", "REVEILLE"], titanium: ["LIGHTARMOR", "TITAN"] };
-const SNAME = { FLAG: "Flagship", HOLD: "Hold the Line", VINES: "Vines", SCOUT: "Scout", PHANTOM: "Phantom", SWAP: "Spotter", MIRAGE: "Mirage", SAND: "Sandstorm",
+const SNAME = { FLAG: "Flagship", HOLD: "Naval Blockade", VINES: "Vines", SCOUT: "Scout", PHANTOM: "Phantom", SWAP: "Spotter", MIRAGE: "Mirage", SAND: "Sandstorm",
   STEAM: "Steamroller", BLITZ: "Blitz", INTERCEPT: "Intercept", LIGHTNING: "Lightning Strike", TRAP: "Booby Trap", FIELD: "Field Repair", DIVE: "Dive Bomb", WING: "Wingman",
-  LANDSLIDE: "Landslide", CORNER: "Cornerstone", FLARE: "Flare", SUNBURST: "Sunburst", THORNS: "Thorns", ROSEGUARD: "Rose Guard", SUNRISE: "Sunrise", RESCUE: "Rescue",
-  OLDTRICK: "Old Trick", VETERAN: "Veteran", KINGSGUARD: "King's Guard", CROWN: "Crown", FANFARE: "Fanfare", REVEILLE: "Reveille", LIGHTARMOR: "Light Armor", TITAN: "Titan" };
-const SIMG = { FLAG: "flagship", HOLD: "hold_the_line", VINES: "vines", SCOUT: "scout", PHANTOM: "phantom", SWAP: "spotter", MIRAGE: "mirage", SAND: "sandstorm",
+  LANDSLIDE: "Rampart Drop", CORNER: "Cornerstone", FLARE: "Flare", SUNBURST: "Sunburst", THORNS: "Thorns", ROSEGUARD: "Rose Guard", SUNRISE: "Sunrise", RESCUE: "Rescue",
+  OLDTRICK: "Old Trick", VETERAN: "Veteran", KINGSGUARD: "King's Guard", CROWN: "Crown", FANFARE: "Fanfare", REVEILLE: "Reveille", LIGHTARMOR: "Light Armor", TITAN: "Anvil" };
+const SIMG = { FLAG: "flagship", HOLD: "naval_blockade", VINES: "vines", SCOUT: "scout", PHANTOM: "phantom", SWAP: "spotter", MIRAGE: "mirage", SAND: "sandstorm",
   STEAM: "steamroller", BLITZ: "blitz", INTERCEPT: "intercept", LIGHTNING: "lightning_strike", TRAP: "booby_trap", FIELD: "field_repair", DIVE: "dive_bomb", WING: "wingman",
-  LANDSLIDE: "landslide", CORNER: "cornerstone", FLARE: "flare", SUNBURST: "sunburst", THORNS: "thorns", ROSEGUARD: "rose_guard", SUNRISE: "sunrise", RESCUE: "rescue",
-  OLDTRICK: "old_trick", VETERAN: "veteran", KINGSGUARD: "kings_guard", CROWN: "crown", FANFARE: "fanfare", REVEILLE: "reveille", LIGHTARMOR: "light_armor", TITAN: "titan" };
+  LANDSLIDE: "rampart_drop", CORNER: "cornerstone", FLARE: "flare", SUNBURST: "sunburst", THORNS: "thorns", ROSEGUARD: "rose_guard", SUNRISE: "sunrise", RESCUE: "rescue",
+  OLDTRICK: "old_trick", VETERAN: "veteran", KINGSGUARD: "kings_guard", CROWN: "crown", FANFARE: "fanfare", REVEILLE: "reveille", LIGHTARMOR: "light_armor", TITAN: "anvil" };
 // what each special does (Melee changes in brackets)
 const STEXT = {
   FLAG: "Plays as a Colonel. If it wins, draw 1 extra card (hold 4).",
@@ -51,7 +51,7 @@ const STEXT = {
   TRAP: "No rank. Beats Officers and High Command for 2. Loses to everything else. [Melee: counts as a Sergeant for finding the target.]",
   FIELD: "Plays as a Corporal. Take a card back from your discard pile.",
   LANDSLIDE: "Plays as a Colonel. If it wins, the loser discards the top 2 cards of their deck.",
-  CORNER: "Plays as a Lieutenant. A card 4 or more ranks higher can't beat it: that battle is a standoff.",
+  CORNER: "Plays as a Lieutenant. If their card is 4 or more ranks higher, the battle is a draw: 0 points, no siege.",
   FLARE: "Plays as a Sniper. See your opponent's hand. It also upsets Lieutenants. [Melee: the leader's hand.]",
   SUNBURST: "Plays as a Colonel. If it wins, you pick a card from the loser's hand for them to discard.",
   THORNS: "Plays as a Corporal. If it loses, you still score 1.",
@@ -136,7 +136,7 @@ function battleLine(b, names) {
   const kind = { upset: " (upset!)", underdog: " (underdog!)", trap: " (Booby Trap!)", siege: " (siege)", reinforcements: " (reinforcements)" }[b.k] || "";
   const out = b.w === null ? "standoff" : b.p ? `${nm(b.w)} +${b.p}${kind}` : `${nm(b.w)} wins, but scores 0`;
   const pos = i => names[i] === "You" ? `<b style="color:${acol(i)}">Your</b>` : `${nm(i)}'s`;
-  return `<div class="bl">${pos(b.i)} ${rank(b.ci)} vs ${pos(b.j)} ${rank(b.cj)}: ${out}${b.hold ? ` · ${nm(b.w === b.i ? b.j : b.i)} +${b.hold} (Hold the Line)` : ""}</div>`;
+  return `<div class="bl">${pos(b.i)} ${rank(b.ci)} vs ${pos(b.j)} ${rank(b.cj)}: ${out}${b.hold ? ` · ${nm(b.w === b.i ? b.j : b.i)} +${b.hold} (Naval Blockade)` : ""}</div>`;
 }
 function multiBanner(g) {
   const r = g.res; if (!r) return "";
@@ -232,7 +232,7 @@ function multiBoardHTML(g, opts = {}) {
       : `<div class="role open">⚔ EVERYONE BATTLES</div>`) : "";
     return `<div class="seat ${i === me ? "me" : ""} ${roles && roles.target === i ? "is-tgt" : roles && roles.target >= 0 ? "is-ally" : ""}" style="--ac:${acol(i)}">${role}<div class="sh"><div><div class="snm">${esc(g.names[i]).toUpperCase()}${i === me ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div></div>
       <div class="stag"><span>${g.score[i]}</span><small>/${g.target}</small></div></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%"></div></div>
-      <div class="splay">${slot}</div>${fd}${acting ? `<div class="acting">${g.phase === "call" ? "Spotter: calling in a card…" : g.actKinds && g.actKinds[i] === "burst" ? "Sunburst: picking a card to discard…" : "Field Repair: choosing a card…"}</div>` : ""}
+      <div class="splay">${slot}</div>${fd}${acting ? `<div class="acting">${g.phase === "call" ? "Spotter: calling in a card…" : g.actKinds && g.actKinds[i] === "burst" ? "Sunburst: picking a card to discard…" : g.actKinds && g.actKinds[i] === "peek" ? "Picking whose hand to see…" : "Field Repair: choosing a card…"}</div>` : ""}
       <div class="shand">${hand}</div><div class="counts"><span>Deck <b>${g.deckN[i] ?? 22}</b></span><span>Discard <b>${g.discardN[i] ?? 0}</b></span></div></div>`;
   };
   return `<div class="seats n${g.n}">${g.names.map((_, i) => seat(i)).join("")}</div>`;
