@@ -3,13 +3,17 @@ import { DurableObject } from "cloudflare:workers";
 import { createGame, startRound, pickCard, bothPicked, reveal, toSiege, endGame, winnerOf, viewFor, teacherView, emptyStats } from "./rules.js";
 import * as M from "./multi.js";
 
-const GAMES = ["base", "sf", "ef"]; // Base · Special Forces (8 armies) · Elite Forces (all 16 armies)
+const EXP = M.EXP_KEYS; // expansions: sf Special Forces · ef Elite Forces · af Allied Forces · cf Covert Forces. A game is "base" or any mix, like "sf+cf"
 const isMulti = g => g && g.kind === "multi";
 const winnerAny = g => isMulti(g) ? M.winnerOfMulti(g) : winnerOf(g);
 const endAny = (g, why) => isMulti(g) ? M.endMulti(g, why) : endGame(g, why);
 function cardOf(x) { return typeof x === "string" ? x.slice(0, 12) : x | 0; }
 // a game's settings: which version, and how many players
-function cleanPref(game, size) { return { game: GAMES.includes(game) ? game : "base", size: [2, 3, 4].includes(+size) ? +size : 2 }; }
+function cleanPref(game, size) { return { game: M.normGame(game), size: [2, 3, 4].includes(+size) ? +size : 2 }; }
+// keep only the expansions in the allowed list
+function limitGame(game, allowed) { const g = M.normGame(game); return g === "base" ? g : M.normGame(g.split("+").filter(k => allowed.includes(k)).join("+")); }
+function gameDesc(p) { const g = M.normGame(p.game); if (g === "base") return `${p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`;
+  const ks = g.split("+"); return `${ks.length === 1 ? M.EXP_NAMES[ks[0]] : ks.map(k => M.EXP_NAMES[k].replace(" Forces", "")).join(" + ") + " Forces"}, ${p.size} players`; }
 
 const CODE_RE = /^[a-z0-9]{4,8}$/;
 const GUEST_ROOM = "guests"; // a reserved room where special guests log in with a username and password
@@ -87,6 +91,12 @@ export class Classroom extends DurableObject {
       this.s = (await ctx.storage.get("s")) || null;
       if (this.s && !this.s.settings) this.s.settings = { armyView: false }; // classes made before settings existed
       if (this.s && !this.s.settings.game) Object.assign(this.s.settings, { game: "base", size: 2 });
+      if (this.s && !this.s.v2) { // before the expansions could be mixed, "ef" meant Special Forces and Elite Forces together
+        if (this.s.settings.game === "ef") this.s.settings.game = "sf+ef";
+        if (this.s.tour && this.s.tour.game === "ef") this.s.tour.game = "sf+ef";
+        for (const a of Object.values(this.s.accounts || {})) if (a.bots) a.bots.games = [...new Set(a.bots.games.flatMap(k => k === "ef" ? ["sf", "ef"] : EXP.includes(k) ? [k] : []))];
+        this.s.v2 = true;
+      }
       if (this.s && this.s.tour === undefined) this.s.tour = null;
       if (this.s && this.s.code === GUEST_ROOM && !this.s.accounts) this.s.accounts = {};
     });
@@ -212,7 +222,7 @@ export class Classroom extends DurableObject {
       const cur = st.gameId && s.games[st.gameId], free = !cur || cur.phase === "over";
       if (m.t === "home" && free) { st.gameId = null; st.queued = null; }
       else if (m.t === "unqueue") st.queued = null;
-      else if (m.t === "queue" && free) { st.gameId = null; st.pref = cleanPref(m.game, m.size); st.queued = Date.now(); this.matchmake(); }
+      else if (m.t === "queue" && free) { const p = cleanPref(m.game, m.size); p.game = limitGame(p.game, botsOf(s.accounts[st.account]).games); st.gameId = null; st.pref = p; st.queued = Date.now(); this.matchmake(); }
       await this.save(); this.broadcast(); return;
     }
     const g = st.gameId && s.games[st.gameId]; if (!g) return;
@@ -234,12 +244,16 @@ export class Classroom extends DurableObject {
     if (isMulti(g)) {
       if (m.t === "pick") {
         if (m.round !== g.round || m.level !== g.t.level) { this.broadcast(); return; }
-        if (!M.pickCard(g, i, cardOf(m.card))) { this.broadcast(); return; }
+        if (!M.pickCard(g, i, cardOf(m.card), m.opt === "high" || m.opt === "low" || m.opt === "copy" || m.opt === "sab" ? m.opt : undefined)) { this.broadcast(); return; }
         if (M.allPicked(g)) M.reveal(g, s.stats);
       } else if (m.t === "call") { if (!M.callIn(g, i, cardOf(m.card), s.stats)) return; }
       else if (m.t === "repair") { if (!M.repair(g, i, cardOf(m.card))) return; }
       else if (m.t === "peek") { if (!M.peek(g, i, m.card | 0)) return; }
       else if (m.t === "burst") { if (!M.burst(g, i, cardOf(m.card))) return; }
+      else if (m.t === "act") { // any other choice: Track Switch, a Melee target, Outrider, Search and Rescue, Supply Train, Battle Plan
+        const v = m.card === null || m.card === undefined ? null : typeof m.card === "number" ? m.card : String(m.card).slice(0, 12);
+        if (!M.doAct(g, i, v, s.stats)) return;
+      }
       else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round) return; M.nextRound(g); }
       else if (m.t === "siege") { if (m.round !== g.round || !M.toSiege(g)) return; }
       else return;
@@ -298,7 +312,7 @@ export class Classroom extends DurableObject {
       this.cleanupGames();
     } else if (m.t === "gbots" && this.isGuestRoom()) { // which play-the-computer versions this guest may choose
       const acct = s.accounts[acctKey(m.user)]; if (!acct) return;
-      const games = (Array.isArray(m.games) ? m.games : []).filter(x => GAMES.includes(x));
+      const games = (Array.isArray(m.games) ? m.games : []).filter(x => EXP.includes(x));
       const sizes = (Array.isArray(m.sizes) ? m.sizes : []).map(Number).filter(x => [2, 3, 4].includes(x));
       acct.bots = { games: [...new Set(games)], sizes: [...new Set(sizes)] };
     } else if ((m.t === "gadd" || m.t === "gpw" || m.t === "gdel") && this.isGuestRoom()) {
@@ -361,9 +375,9 @@ export class Classroom extends DurableObject {
   startGame(list, pref, target) {
     const s = this.s, id = rid(8), ps = shuffle(list.slice());
     const sids = ps.map(x => x.sid), names = ps.map(x => x.name), game = (pref && pref.game) || "base";
-    s.games[id] = game === "base" && ps.length === 2
+    s.games[id] = M.normGame(game) === "base" && ps.length === 2
       ? createGame(id, sids, names, target || 10, { pool: M.BASE_ARMIES })
-      : M.createMulti(id, sids, names, { game: GAMES.includes(game) ? game : "base", target: target ? scaleTarget(target, ps.length) : undefined });
+      : M.createMulti(id, sids, names, { game: M.normGame(game), target: target ? scaleTarget(target, ps.length) : undefined });
     for (const p of ps) p.gameId = id;
     this.cleanupGames();
     return id;
@@ -494,7 +508,7 @@ export class Classroom extends DurableObject {
   }
   lobbyFor(st, online) {
     if (!this.isGuestRoom()) return null;
-    const desc = x => { const p = cleanPref(x.pref && x.pref.game, x.pref && x.pref.size); return `${p.game === "ef" ? "Elite Forces" : p.game === "sf" ? "Special Forces" : p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`; };
+    const desc = x => gameDesc(cleanPref(x.pref && x.pref.game, x.pref && x.pref.size));
     const others = Object.values(this.s.students).filter(x => x.sid !== st.sid && online.has(x.sid))
       .map(x => ({ name: x.name, status: this.busy(x) ? "playing a game" : x.queued ? `looking for a game (${desc(x)})` : "on the menu", pref: x.queued ? cleanPref(x.pref && x.pref.game, x.pref && x.pref.size) : null }));
     const acct = st.account && this.s.accounts[st.account];
@@ -559,4 +573,5 @@ function tourRounds(n, size) {
 function scaleTarget(t, n) { return n <= 2 ? t : Math.round(t * (n === 3 ? 1.2 : 1.4)); }
 
 // play-the-computer versions a special guest may choose (every version and size until the teacher changes it)
-function botsOf(acct) { const b = acct && acct.bots; return b ? { games: b.games.slice(), sizes: b.sizes.slice() } : { games: GAMES.slice(), sizes: [2, 3, 4] }; }
+// games: the expansions this guest may include (online and against the computer). sizes: player counts for playing the computer (none = off)
+function botsOf(acct) { const b = acct && acct.bots; return b ? { games: b.games.filter(k => EXP.includes(k)), sizes: b.sizes.slice() } : { games: EXP.slice(), sizes: [2, 3, 4] }; }
