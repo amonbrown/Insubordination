@@ -34,7 +34,7 @@ const SIMG = { FLAG: "flagship", HOLD: "naval_blockade", VINES: "vines", SCOUT: 
   OLDTRICK: "old_trick", VETERAN: "veteran", KINGSGUARD: "kings_guard", CROWN: "crown", FANFARE: "fanfare", REVEILLE: "reveille", LIGHTARMOR: "light_armor", TITAN: "anvil" };
 // what each special does (Melee changes in brackets)
 const STEXT = {
-  FLAG: "Plays as a Colonel. If it wins, draw 1 extra card (hold 4).",
+  FLAG: "Plays as a Colonel. If it wins, draw 1 extra card (hold 5).",
   HOLD: "Plays as a Sergeant. If it loses, the winner scores 0. [Melee: you also score 1 for each battle it loses.]",
   VINES: "Plays as a Corporal. Your opponent's card counts 3 ranks lower. A win scores 2. [Melee: a win scores 1.]",
   SCOUT: "Plays as a Sniper. See your opponent's hand. [Melee: the leader's hand.]",
@@ -57,7 +57,7 @@ const STEXT = {
   THORNS: "Plays as a Corporal. If it loses, you still score 1.",
   ROSEGUARD: "Plays as a Captain. Snipers can't upset it.",
   SUNRISE: "Plays as a Captain. It wins ties (1 point) instead of starting a siege.",
-  RESCUE: "Plays as a Corporal. If it loses, the winner scores 0 and you draw 1 extra card.",
+  RESCUE: "Plays as a Corporal. If it loses, the winner scores 0 and you draw 1 extra card (hold 5).",
   OLDTRICK: "Plays as a Spy. It upsets High Command and Colonels.",
   VETERAN: "Plays as a Captain. It can't be upset. If you're behind on points, it counts 2 ranks higher.",
   KINGSGUARD: "Plays as a Marshal. Spies can't upset it (Saboteurs still can).",

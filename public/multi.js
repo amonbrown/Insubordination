@@ -61,10 +61,12 @@ export function beginMulti(g) {
 function freshTable(n) { return { level: 0, plays: Array(n).fill(null), need: Array(n).fill(1), pot: Array.from({ length: n }, () => []), fd: Array(n).fill(0),
   hist: [], res: null, tie: null, act: null, mir: Array(n).fill(false), notes: [], wingRound: false, first: {} }; }
 
+// hand size: 3 cards in the original 2-player base game (Cobalt vs Jade), 4 in Melee, Special Forces and Elite Forces
+export function handSize(g) { return (g.game || (g.sf ? "sf" : "base")) === "base" && g.n === 2 ? 3 : 4; }
 export function startRound(g) {
   if (g.phase === "over") return;
   for (let i = 0; i < g.n; i++) {
-    const cap = 3 + (g.fx[i].extra || 0); g.fx[i].extra = 0;
+    const cap = handSize(g) + (g.fx[i].extra || 0); g.fx[i].extra = 0;
     while (g.hands[i].length < cap && g.decks[i].length) g.hands[i].push(g.decks[i].pop());
   }
   if (g.hands.some(h => h.length === 0)) { endMulti(g, "out"); return; }
