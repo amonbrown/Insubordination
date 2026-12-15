@@ -238,6 +238,7 @@ export class Classroom extends DurableObject {
         if (M.allPicked(g)) M.reveal(g, s.stats);
       } else if (m.t === "call") { if (!M.callIn(g, i, cardOf(m.card), s.stats)) return; }
       else if (m.t === "repair") { if (!M.repair(g, i, cardOf(m.card))) return; }
+      else if (m.t === "peek") { if (!M.peek(g, i, m.card | 0)) return; }
       else if (m.t === "burst") { if (!M.burst(g, i, cardOf(m.card))) return; }
       else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round) return; M.nextRound(g); }
       else if (m.t === "siege") { if (m.round !== g.round || !M.toSiege(g)) return; }
