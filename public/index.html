@@ -105,6 +105,7 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 <script src="/common.js"></script>
 <script>
 const app = document.getElementById("app");
+let playAsk = null, playOpt = null; // a Codebreak or Disguise waiting for its choice
 let gpref = { game: "base", size: 2 }, myPicks = [], guest = null, howOpen = false, galleryOpen = false, lobby = null, ws = null, code = "", myName = "", state = null, tour = null, held = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
 
 function store(k, v) { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
@@ -159,8 +160,9 @@ function guestMenu() {
   const others = L.others.length ? `Also here: ${L.others.map(o => `<b>${esc(o.name)}</b> (${o.status})`).join(", ")}` : "Nobody else is logged in right now.";
   app.innerHTML = `<div class="panel wait gmenu"><div class="kick2">SPECIAL GUEST</div><h2>WELCOME, ${esc(myName).toUpperCase()}</h2>
     ${record && record.games ? `<p class="muted">Your record: ${record.wins} win${record.wins === 1 ? "" : "s"}, ${record.games - record.wins} loss${record.games - record.wins === 1 ? "" : "es"}</p>` : ""}
-    ${L.queued ? "" : `<div class="kick2" style="margin-top:14px">1. PICK A GAME</div>
-    <div class="vchoice">${[["base", "Base game", "the classic rules"], ["sf", "Special Forces", "8 armies with special cards"], ["ef", "Elite Forces", "all 16 armies with special cards"]].map(([k, t, d]) => `<button data-vg="${k}" class="${gpref.game === k ? "on" : ""}">${t}<small>${d}</small></button>`).join("")}</div>
+    ${L.queued ? "" : `<div class="kick2" style="margin-top:14px">1. CHOOSE YOUR EXPANSIONS</div>
+    <p class="muted small" style="margin:2px 0 6px">Tap to add or remove. Pick none for the Base game. Every expansion you pick adds its 8 armies.</p>
+    <div class="vchoice">${allowedExps(L).map(([k, t, d]) => `<button data-vg="${k}" class="${myExps().includes(k) ? "on" : ""}">${myExps().includes(k) ? "✓ " : ""}${t}<small>${d}</small></button>`).join("") || `<span class="muted small">Your teacher hasn't turned on any expansions for you yet, so you'll play the Base game.</span>`}</div>
     <div class="kick2" style="margin-top:10px">2. HOW MANY PLAYERS?</div>
     <div class="vchoice">${[2, 3, 4].map(k => `<button data-vs="${k}" class="${gpref.size === k ? "on" : ""}">${k} players<small>${k === 2 ? "one on one" : "Melee: everyone at once"}${waitingFor(L, gpref.game, k)}</small></button>`).join("")}</div>`}
     <div class="gbtns">
@@ -169,13 +171,14 @@ function guestMenu() {
       ${botBtn(L)}
       <button id="gHow">How to play<small>The rules, step by step</small></button>
       <button id="gWho">Who beats who<small>Which card wins</small></button>
-      <button id="gArmy" style="grid-column:1/-1">View my army<small>All 22 cards in your deck</small></button>
+      <button id="gArmy" style="grid-column:1/-1">View my army<small>Every card in your deck</small></button>
     </div>
     <p class="who-here">${others}</p></div>`;
   const on = (id, f) => { const b = document.getElementById(id); if (b) b.onclick = f; };
+  gpref.game = normGame(myExps().join("+"));
   on("gPlay", () => send({ t: "queue", game: gpref.game, size: gpref.size })); on("gCancel", () => send({ t: "unqueue" }));
   on("gBots", () => openPractice(gpref.game, gpref.size));
-  app.querySelectorAll("[data-vg]").forEach(b => b.onclick = () => { gpref.game = b.dataset.vg; store("insub-gpref", JSON.stringify(gpref)); render(); });
+  app.querySelectorAll("[data-vg]").forEach(b => b.onclick = () => { const k = b.dataset.vg, cur = myExps(); gpref.game = normGame((cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k)).join("+")); store("insub-gpref", JSON.stringify(gpref)); render(); });
   app.querySelectorAll("[data-vs]").forEach(b => b.onclick = () => { gpref.size = +b.dataset.vs; store("insub-gpref", JSON.stringify(gpref)); render(); });
   on("gHow", () => { howOpen = true; render(); }); on("gWho", () => { rulesOpen = true; render(); });
   on("gArmy", () => { galleryOpen = true; render(); });
@@ -184,12 +187,14 @@ function guestMenu() {
 // special guests can play the computer in the versions and player counts the teacher allows
 function botBtn(L) {
   const B = L.bots || { games: [], sizes: [] };
-  if (!B.games.length || !B.sizes.length) return "";
-  if (B.games.includes(gpref.game) && B.sizes.includes(gpref.size))
+  if (!B.sizes.length) return "";
+  if (B.sizes.includes(gpref.size))
     return `<button id="gBots" style="grid-column:1/-1">🤖 Play the computer: ${esc(prefLabel(gpref))}<small>Practice right now, no waiting</small></button>`;
-  const allowed = B.games.map(x => gameName(x, 2).replace("Base game", "Base / Melee")).join(", ");
-  return `<button disabled style="grid-column:1/-1;opacity:.6">🤖 Play the computer<small>Available for: ${esc(allowed)} · ${B.sizes.join(", ")} players</small></button>`;
+  return `<button disabled style="grid-column:1/-1;opacity:.6">🤖 Play the computer<small>Available for ${B.sizes.join(", ")} players</small></button>`;
 }
+// the expansions the teacher allows this guest, and the ones they picked (only allowed ones count)
+function allowedExps(L) { const ok = (L && L.bots && L.bots.games) || []; return EXPS.filter(e => ok.includes(e[0])); }
+function myExps() { const ok = allowedExps(lobby).map(e => e[0]); const g = normGame(gpref.game); return g === "base" ? [] : g.split("+").filter(k => ok.includes(k)); }
 function prefLabel(p) { return `${gameName(p.game, p.size)}, ${p.size} players`; }
 function waitingFor(L, game, size) { const k = (L.others || []).filter(o => o.pref && o.pref.game === game && o.pref.size === size).length; return k ? ` · ${k} waiting` : ""; }
 function howHTML() {
@@ -198,7 +203,7 @@ function howHTML() {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kick2">QUICK START</div><h2>HOW TO PLAY</h2></div><button class="go" id="howClose">Close</button></div>
     <p><b>The goal:</b> be the first player to score <b>10 points</b>.</p>
     <ol>
-      <li>You hold <b>3 cards</b> in the 2-player base game, and <b>4 cards</b> in Melee, Special Forces and Elite Forces. Each card is a military rank.</li>
+      <li>You hold <b>3 cards</b> in the 2-player base game, and <b>4 cards</b> in Melee and every expansion. Each card is a military rank.</li>
       <li>Each turn, you and your opponent each <b>click one card</b> to play it. Neither of you can see the other's choice.</li>
       <li>Both cards flip over at the same time. <b>The higher rank wins</b> and scores 1 point.</li>
       <li>You draw a new card automatically, so your hand stays full.</li>
@@ -210,7 +215,7 @@ function howHTML() {
     <div class="surp">${img(4)}<span>A <b>Corporal</b> that wins scores 2 (the underdog).</span></div>
     <p><b>Same card on both sides?</b> That's a <b>siege</b>. Each side puts 2 cards face down and plays again. The winner scores 2 points, or 3 if it ties again.</p>
     <p><b>Melee (3 or 4 players):</b> everyone plays a card at once. The lowest card on the table is the <b>target</b>, and every other player battles it. Everyone holds 4 cards. First to 12 points (14 with 4 players) wins.</p>
-    <p><b>Special Forces:</b> each army has two gold special cards with a power printed on them, and everyone holds 4 cards. <b>Elite Forces</b> adds 8 more armies with silver specials. Hover over a card (or press and hold it on a phone) to read it.</p>
+    <p><b>Special Forces:</b> each army has two gold special cards with a power printed on them, and everyone holds 4 cards. <b>Elite Forces</b> (silver specials), <b>Allied Forces</b> (camo specials) and <b>Covert Forces</b> (digital camo specials) each add 8 more armies, and you can mix any of them. Some specials ask you to make a choice: a box pops up when it's your turn to decide. Hover over a card (or press and hold it on a phone) to read it.</p>
     <p class="muted">Not sure who wins? Click <b>Who beats who</b> any time.</p>
   </div></div>`;
 }
@@ -293,7 +298,8 @@ function pick(c) {
   if (g && g.multi) {
     if (!(g.phase === "choose" || g.phase === "siege") || g.picked[g.me]) return;
     const need = g.need[g.me] - (g.myPlay || []).length; if (myPicks.length >= need) return;
-    myPicks.push(c); send({ t: "pick", round: g.round, level: g.level, card: c }); render(); return;
+    if ((c === "CODEBREAK" || c === "DISGUISE") && playOpt === null) { playAsk = c; render(); return; } // ask first: Codebreak's call or how Disguise plays
+    myPicks.push(c); send({ t: "pick", round: g.round, level: g.level, card: c, opt: playOpt || undefined }); playOpt = null; playAsk = null; render(); return;
   }
   if (!g || !(g.phase === "choose" || g.phase === "siege") || g.picked[g.me] || myPick) return;
   myPick = { round: g.round, level: g.level, card: c };
@@ -420,16 +426,15 @@ function renderMulti(g, extra) {
     const melee = g.n > 2;
     mid = `<div class="banner">${g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!"}</div><div class="sub">${(g.tie && g.tie.notes || []).map(x => "★ " + esc(x) + "<br>").join("")}${melee ? `Every player played the same rank. Each player commits 2 cards face down and plays again. Every point is ${g.level === 1 ? "doubled" : "tripled"}.` : g.level === 1 ? "Each side commits 2 cards face down, then plays another card for 2 points." : "Tied again! 2 more cards face down, then play again for 3 points."}</div>`;
   }
+  if (g.phase === "decide") mid = `<div class="banner">DECISION!</div><div class="sub">The cards are revealed. ${g.acting.map(i => esc(g.names[i])).join(", ")} ${g.acting.length > 1 ? "have" : "has"} a choice to make before the battle.</div>`;
   if (g.phase === "call") mid = `<div class="banner">SPOTTER!</div><div class="sub">The cards are revealed. A Spotter's player now calls in a card from their hand to take its place.</div>`;
   if ((g.phase === "result" || g.phase === "over" || g.phase === "repair") && g.res) mid = `<div class="banner">${multiBanner(g)}</div>${rolesLine(g, me)}<div class="detail">${multiDetail(g)}</div>` + (g.phase === "result" ? `<div class="nextin" id="nextIn">${nextInText()}</div>` : "");
   if (g.phase === "over") { const [h, s2] = multiFinal(g, me); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s2}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
-  let act = "";
-  if (g.act && g.act.kind === "call") act = `<div class="actbox"><b>Your Spotter calls in a card.</b> Pick the card from your hand that replaces it:<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Call in the ${esc(rank(c))}"`)).join("")}</div></div>`;
-  else if (g.act && g.act.kind === "peek") act = `<div class="actbox"><b>${esc(g.act.why)}!</b> Players are tied for the lead. Whose hand do you want to see?<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${g.act.opts.map(j => `<button class="go" data-act="${j}" style="--ac:${acol(j)};background:${acol(j)}">${esc(g.names[j])}</button>`).join("")}</div></div>`;
-  else if (g.act && g.act.kind === "burst") act = `<div class="actbox"><b>Sunburst!</b> Pick a card from ${esc(g.names[g.act.from])}'s hand for them to discard:<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(g.act.from, c), "sm pick", `data-act="${c}" title="Discard their ${esc(rank(c))}"`)).join("")}</div></div>`;
-  else if (g.act && g.act.kind === "repair") act = `<div class="actbox"><b>Field Repair!</b> Take one card back from your discard pile into your hand:<div class="hand" style="margin-top:8px">${g.act.opts.map(c => cardImg(cardSrc(me, c), "sm pick", `data-act="${c}" title="Take back the ${esc(rank(c))}"`)).join("")}</div></div>`;
-  else if (g.phase === "call" || g.phase === "repair") act = `<div class="prompt" style="margin-top:8px">Waiting for ${g.acting.map(i => esc(g.names[i])).join(", ")} to ${g.phase === "call" ? "call in a card with the Spotter" : "finish choosing (Field Repair, Sunburst, or whose hand to see)"}…</div>`;
-  const intel = g.intel ? `<div class="intel"><b>${esc(g.intel.why)}:</b> ${esc(g.names[g.intel.from])} was holding ${g.intel.cards.map(c => cardImg(cardSrc(g.intel.from, c), "xs", `title="${esc(rank(c))}"`)).join("")}</div>` : "";
+  let act = actBoxHTML(g, me);
+  if (!act && playAsk && (g.phase === "choose" || g.phase === "siege") && g.hand.includes(playAsk)) act = playChoiceHTML(playAsk, g);
+  if (!act && g.phase === "decide") act = `<div class="prompt" style="margin-top:8px">Waiting for ${g.acting.map(i => esc(g.names[i])).join(", ")} to decide…</div>`;
+  else if (!act && (g.phase === "call" || g.phase === "repair")) act = `<div class="prompt" style="margin-top:8px">Waiting for ${g.acting.map(i => esc(g.names[i])).join(", ")} to ${g.phase === "call" ? "call in a card with the Spotter" : "finish choosing"}…</div>`;
+  const intel = intelHTML(g);
   const sp = g.hand.filter(c => typeof c === "string");
   app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel mboard">
     <div class="rnd" style="text-align:center">${esc(gameLabel(g)).toUpperCase()} · ROUND ${g.round} · FIRST TO ${g.target}</div>
@@ -442,7 +447,8 @@ function renderMulti(g, extra) {
   if (!g.army) armyOpen = false;
   if (armyOpen) app.insertAdjacentHTML("beforeend", armyHTML(g, g.hand));
   app.querySelectorAll(".card.pick[data-c]").forEach(e => e.onclick = () => pick(/^\d+$/.test(e.dataset.c) ? +e.dataset.c : e.dataset.c));
-  app.querySelectorAll("[data-act]").forEach(e => e.onclick = () => { const c = /^\d+$/.test(e.dataset.act) ? +e.dataset.act : e.dataset.act; send({ t: g.act.kind, card: c }); });
+  app.querySelectorAll("[data-act]").forEach(e => e.onclick = () => { const c = /^\d+$/.test(e.dataset.act) ? +e.dataset.act : e.dataset.act; send({ t: "act", card: c }); });
+  app.querySelectorAll("[data-opt]").forEach(e => e.onclick = () => { const c = playAsk; playAsk = null; if (!e.dataset.opt) { render(); return; } playOpt = e.dataset.opt; pick(c); });
   bindRules(me); bindHow();
   const gh = document.getElementById("gHome"); if (gh) gh.onclick = () => send({ t: "home" });
   const ab = document.getElementById("armyBtn"); if (ab) ab.onclick = () => { armyOpen = true; render(); };
@@ -560,7 +566,7 @@ function armyHTML(g, myHand) {
 }
 
 try { guest = JSON.parse(sessionStorage.getItem("insub-guest") || "null"); } catch (e) { guest = null; }
-try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && ["base", "sf", "ef"].includes(p.game) && [2, 3, 4].includes(p.size)) gpref = p; } catch (e) {}
+try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && typeof p.game === "string" && [2, 3, 4].includes(p.size)) gpref = { game: p.game === "ef" ? "sf+ef" : normGame(p.game), size: p.size }; } catch (e) {}
 if (guest) { code = "guests"; myName = guest.user; connect(); render(); }
 else {
   code = load("insub-code"); myName = load("insub-name");

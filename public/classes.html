@@ -75,7 +75,7 @@ function render() {
   if (!data) { app.innerHTML = `<div class="panel login"><p>Loading your classes…</p></div>`; return; }
   const C = data.classes.slice().sort((a, b) => (b.guest - a.guest) || (b.lastActive || 0) - (a.lastActive || 0));
   const sum = k => C.reduce((a, c) => a + (c[k] || 0), 0);
-  const label = c => !c.settings ? "Base game" : `${c.settings.game === "sf" ? "Special Forces" : (c.settings.size || 2) > 2 ? "Melee" : "Base game"} · ${c.settings.size || 2}p`;
+  const label = c => !c.settings ? "Base game" : `${gameName(c.settings.game, c.settings.size || 2)} · ${c.settings.size || 2}p`;
   const rows = C.map(c => `<tr>
       <td><div class="code">${c.guest ? "★ GUESTS" : esc(c.code.toUpperCase())}</div>${c.guest ? '<span class="pill g">special guests room</span>' : ""}</td>
       <td class="hide-sm">${day(c.createdAt)}</td>

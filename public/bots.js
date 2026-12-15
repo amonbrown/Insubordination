@@ -1,9 +1,9 @@
-// Play the computer in any version: Base, Melee, Special Forces or Elite Forces, 2 to 4 players.
+// Play the computer in any version: Base, Melee, or any mix of the four expansions, 2 to 4 players.
 // Uses the same rules engine as class games (multi.js). You are seat 0; the computer players are seats 1-3.
 import * as M from "./multi.js";
 
 const P = new URLSearchParams(location.search);
-const GAME = M.GAME_KINDS.includes(P.get("game")) ? P.get("game") : "base";
+const GAME = P.get("game") === "ef" ? "sf+ef" : M.normGame(P.get("game"));
 const NP = [2, 3, 4].includes(+P.get("size")) ? +P.get("size") : 2;
 const app = document.getElementById("app");
 let g = null, view = null, timer = null, autoNext = null;
@@ -22,7 +22,7 @@ function newGame() {
 // ---------- the computer players ----------
 // how good a finished round was for player i (with small bonuses for powers that pay off later)
 function value(h, i) {
-  if (h.phase === "call") for (const k of Object.keys(h.t.act || {})) { const a = h.t.act[k]; if (a) M.callIn(h, +k, rnd(a.opts), null); }
+  for (let guard = 0; (h.phase === "call" || h.phase === "decide") && guard < 12; guard++) { const k = Object.keys(h.t.act || {})[0]; if (k === undefined) break; const a = h.t.act[k]; M.doAct(h, +k, a.kind === "call" ? rnd(a.opts) : M.autoAct(h, +k), null); }
   if (!h.t.res) return 0.3; // a siege: about even
   const G = h.t.res.gains, others = G.filter((_, x) => x !== i);
   const fx = h.fx[i];
@@ -87,21 +87,21 @@ function botsAct() {
     } else if (g.phase === "call") {
       const k = Object.keys(g.t.act || {}).map(Number).find(x => x !== 0);
       if (k !== undefined) { botCall(k); moved = true; }
-    } else if (g.phase === "repair") {
+    } else if (g.phase === "decide" || g.phase === "repair") {
       const k = Object.keys(g.t.act || {}).map(Number).find(x => x !== 0);
-      if (k !== undefined) {
-        const a = g.t.act[k], top = a.opts.slice().sort((x, y) => VAL(y) - VAL(x))[0];
-        if (a.kind === "peek") M.peek(g, k, a.opts[Math.floor(Math.random() * a.opts.length)]);
-        else a.kind === "burst" ? M.burst(g, k, top) : M.repair(g, k, top);
-        moved = true;
-      }
+      if (k !== undefined) { if (!M.doAct(g, k, M.autoAct(g, k), null)) M.doAct(g, k, null, null); moved = true; }
     }
   }
 }
 
 // ---------- you ----------
 function act(fn) { fn(); botsAct(); render(); }
-function pick(c) { if (!M.canPick(g, 0)) return; act(() => M.pickCard(g, 0, c)); }
+let playAsk = null; // a Codebreak or Disguise waiting for its choice
+function pick(c, opt) {
+  if (!M.canPick(g, 0)) return;
+  if ((c === "CODEBREAK" || c === "DISGUISE") && opt === undefined) { playAsk = c; render(); return; }
+  playAsk = null; act(() => M.pickCard(g, 0, c, opt));
+}
 function claim(a) {
   if (M.claimArmy(g, 0, a)) return;
   const free = g.pool.filter(x => !g.armies.includes(x));
@@ -136,13 +136,10 @@ function render() {
     if (g.phase === "result") { mid += `<p><button class="go" id="nextBtn">Next round ▸</button></p>`; autoNext = setTimeout(next, 9000); }
   }
   if (g.phase === "over") { const [h, s2] = multiFinal(view, 0); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s2}</div><p><button class="go" id="again2">Play again</button></p>`; }
-  let actHTML = "";
-  const a = view.act;
-  if (a && a.kind === "call") actHTML = `<div class="actbox"><b>Your Spotter calls in a card.</b> Pick the card from your hand that replaces it:<div class="hand" style="margin-top:8px">${a.opts.map(c => cardImg(cardSrc(0, c), "sm pick", `data-act="${c}" title="Call in the ${esc(rank(c))}"`)).join("")}</div></div>`;
-  else if (a && a.kind === "repair") actHTML = `<div class="actbox"><b>Field Repair!</b> Take one card back from your discard pile:<div class="hand" style="margin-top:8px">${a.opts.map(c => cardImg(cardSrc(0, c), "sm pick", `data-act="${c}" title="Take back the ${esc(rank(c))}"`)).join("")}</div></div>`;
-  else if (a && a.kind === "peek") actHTML = `<div class="actbox"><b>${esc(a.why)}!</b> Players are tied for the lead. Whose hand do you want to see?<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${a.opts.map(j => `<button class="go" data-act="${j}" style="background:${acol(j)}">${esc(g.names[j])}</button>`).join("")}</div></div>`;
-  else if (a && a.kind === "burst") actHTML = `<div class="actbox"><b>Sunburst!</b> Pick a card from ${esc(g.names[a.from])}'s hand for them to discard:<div class="hand" style="margin-top:8px">${a.opts.map(c => cardImg(cardSrc(a.from, c), "sm pick", `data-act="${c}" title="Discard their ${esc(rank(c))}"`)).join("")}</div></div>`;
-  const intel = view.intel ? `<div class="intel"><b>${esc(view.intel.why)}:</b> ${esc(g.names[view.intel.from])} was holding ${view.intel.cards.map(c => cardImg(cardSrc(view.intel.from, c), "xs", `title="${esc(rank(c))}"`)).join("")}</div>` : "";
+  let actHTML = actBoxHTML(view, 0);
+  if (!actHTML && playAsk && canPickNow) actHTML = playChoiceHTML(playAsk, view);
+  if (!actHTML && g.phase === "decide") actHTML = `<div class="prompt" style="margin-top:8px">Waiting for the computer to decide…</div>`;
+  const intel = intelHTML(view);
   const sp = g.hands[0].filter(c => typeof c === "string");
   app.innerHTML = `${head}<div class="wrap"><section class="panel mboard">
     <div class="rnd" style="text-align:center">${esc(gameLabel(view)).toUpperCase()} · ROUND ${g.round} · FIRST TO ${g.target}</div>
@@ -153,9 +150,10 @@ function render() {
     <aside class="panel"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, g.names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
   app.querySelectorAll(".card.pick[data-c]").forEach(e => e.onclick = () => pick(/^\d+$/.test(e.dataset.c) ? +e.dataset.c : e.dataset.c));
   app.querySelectorAll("[data-act]").forEach(e => e.onclick = () => {
-    const c = /^\d+$/.test(e.dataset.act) ? +e.dataset.act : e.dataset.act;
-    act(() => a.kind === "call" ? M.callIn(g, 0, c, null) : a.kind === "peek" ? M.peek(g, 0, c) : a.kind === "burst" ? M.burst(g, 0, c) : M.repair(g, 0, c));
+    const c = /^-?\d+$/.test(e.dataset.act) ? +e.dataset.act : e.dataset.act;
+    act(() => M.doAct(g, 0, c, null));
   });
+  app.querySelectorAll("[data-opt]").forEach(e => e.onclick = () => { const c = playAsk; playAsk = null; if (!e.dataset.opt) { render(); return; } pick(c, e.dataset.opt); });
   const nb = document.getElementById("nextBtn"); if (nb) nb.onclick = next;
   const a2 = document.getElementById("again2"); if (a2) a2.onclick = newGame;
   bindAgain();

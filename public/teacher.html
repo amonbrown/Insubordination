@@ -114,6 +114,7 @@ th,td{text-align:left;padding:6px 8px;border-top:1px solid var(--line)} th{font-
 .wlog h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.05em;color:var(--olv)}
 @media (max-width:1150px){.wgrid{grid-template-columns:1fr} .wboard{grid-template-columns:1fr;min-height:0} .wside.s0{border-right:0;border-bottom:5px solid var(--cob)} .wside.s1{border-left:0;border-top:5px solid var(--jade)} .wlog{max-height:none}}
 @media (max-width:1100px){.grid,.two{grid-template-columns:1fr}}
+.expset{display:flex;flex-wrap:wrap;gap:4px 12px;margin:3px 0 6px} .expset label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:13.5px}
 .gbots{font-size:12.5px;white-space:nowrap} .gbots label{display:inline-flex;align-items:center;gap:3px;margin-right:8px;cursor:pointer} .gbots .sep{color:#aaa;margin-right:8px}
 </style></head>
 <body>
@@ -265,16 +266,16 @@ function watchHTML(S) {
 
 function guestPanel(S) {
   const rows = (S.accounts || []).map(a => `<tr><td><b>${esc(a.user)}</b></td><td>${a.online ? '<span class="pill play">online</span>' : '<span class="pill">offline</span>'}</td>
-    <td>${a.wins}–${a.games - a.wins}</td><td class="gbots" data-user="${esc(a.user)}">${[["base", "Base"], ["sf", "Special Forces"], ["ef", "Elite Forces"]].map(([k, t]) => `<label><input type="checkbox" data-bg="${k}" ${a.bots && a.bots.games.includes(k) ? "checked" : ""}>${t}</label>`).join("")}
-      <span class="sep">·</span>${[2, 3, 4].map(k => `<label><input type="checkbox" data-bs="${k}" ${a.bots && a.bots.sizes.includes(k) ? "checked" : ""}>${k}p</label>`).join("")}</td><td style="text-align:right;white-space:nowrap"><button class="lnk" data-gpw="${esc(a.user)}">New password</button> <button class="lnk" data-gdel="${esc(a.user)}" style="color:#a33">Remove</button></td></tr>`).join("");
+    <td>${a.wins}–${a.games - a.wins}</td><td class="gbots" data-user="${esc(a.user)}">${EXPS.map(([k, t]) => `<label><input type="checkbox" data-bg="${k}" ${a.bots && a.bots.games.includes(k) ? "checked" : ""}>${t.replace(" Forces", "")}</label>`).join("")}
+      <span class="sep">· 🤖</span>${[2, 3, 4].map(k => `<label><input type="checkbox" data-bs="${k}" ${a.bots && a.bots.sizes.includes(k) ? "checked" : ""}>${k}p</label>`).join("")}</td><td style="text-align:right;white-space:nowrap"><button class="lnk" data-gpw="${esc(a.user)}">New password</button> <button class="lnk" data-gdel="${esc(a.user)}" style="color:#a33">Remove</button></td></tr>`).join("");
   const waiting = S.students.filter(s => s.queued && s.online).map(s => esc(s.name));
   return `<section class="panel box tourbox"><h2>SPECIAL GUESTS <span class="n">${(S.accounts || []).length} LOGIN${(S.accounts || []).length === 1 ? "" : "S"}</span></h2>
-    <p>Guests click <b>★ Special guests</b> on the student sign-in page and log in with a username and password you make here. They can match up with each other on their own. Every guest sees <b>How to play</b>, <b>Who beats who</b> and <b>View my army</b>. Tick which versions and player counts each guest can play against the computer (untick everything to turn it off for that guest).</p>
+    <p>Guests click <b>★ Special guests</b> on the student sign-in page and log in with a username and password you make here. They can match up with each other on their own. Every guest sees <b>How to play</b>, <b>Who beats who</b> and <b>View my army</b>. For each guest, tick the <b>expansions</b> they can use: they choose which of those to include each time they play, online or against the computer (the Base game is always available). The 🤖 boxes are the player counts they can use against the computer; untick all three to turn the computer off for that guest.</p>
     <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
       <input class="txt" id="gUser" maxlength="20" placeholder="Username (like Mom)" style="width:200px">
       <input class="txt" id="gPw" maxlength="40" placeholder="Password (4+ characters)" style="width:220px">
       <button class="go" id="gAdd">Add guest</button></div>
-    ${rows ? `<table style="margin-top:12px"><tr><th>Username</th><th>Status</th><th>Record</th><th>Can play the computer in</th><th></th></tr>${rows}</table>` : `<p class="muted small" style="margin-top:10px">No guest logins yet.</p>`}
+    ${rows ? `<table style="margin-top:12px"><tr><th>Username</th><th>Status</th><th>Record</th><th>Expansions · 🤖 computer</th><th></th></tr>${rows}</table>` : `<p class="muted small" style="margin-top:10px">No guest logins yet.</p>`}
     ${waiting.length ? `<p class="muted small" style="margin-top:8px">Looking for a game: ${waiting.join(", ")}</p>` : ""}
     <p class="muted small" style="margin-top:8px">Tip: on the student page, <b>Shift-click</b> the Special guests button to come straight here.</p></section>`;
 }
@@ -378,9 +379,10 @@ function render() {
     : `<div><div class="kick2">CLASS CODE</div><div class="bigcode">${esc(S.code.toUpperCase())}</div></div>
     <div class="joinhint">Students go to <b>${esc(location.host)}</b><br>and enter this code with their first name.</div>
     <div style="flex:1"></div>
-    <div class="gset"><label>Game <select id="setGame"><option value="base" ${!["sf", "ef"].includes(S.settings.game) ? "selected" : ""}>Base game</option><option value="sf" ${S.settings.game === "sf" ? "selected" : ""}>Special Forces (8 armies)</option><option value="ef" ${S.settings.game === "ef" ? "selected" : ""}>Elite Forces (16 armies)</option></select></label>
+    <div class="gset"><div class="small"><b>Expansions in class games</b> <span class="muted">(none ticked = Base game)</span></div>
+      <div class="expset">${EXPS.map(([k, t, d]) => `<label title="${esc(d)}"><input type="checkbox" data-exp="${k}" ${normGame(S.settings.game).split("+").includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</div>
       <label>Players per game <select id="setSize">${[2, 3, 4].map(k => `<option value="${k}" ${(S.settings.size || 2) === k ? "selected" : ""}>${k} players${k > 2 ? " · Melee" : ""}</option>`).join("")}</select></label>
-      <span class="muted small">${S.settings.game === "ef" ? "All 16 armies, each with 2 special cards (Special Forces and Elite Forces together)." : S.settings.game === "sf" ? "8 armies, each with 2 special cards." : "No special cards. 4 armies to choose from."} Applies to new games. Players choose their own army when a game starts.</span></div>
+      <span class="muted small">${normGame(S.settings.game) === "base" ? "No special cards. 4 armies to choose from." : `${gameName(S.settings.game, 2)}: ${normGame(S.settings.game).split("+").length * 8} armies, each with 2 special cards.`} Applies to new games. Players choose their own army when a game starts.</span></div>
     <label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>`}
     <a class="go alt" href="/classes.html" style="text-decoration:none">🗂 All classes</a><button class="go alt" id="leave">Switch class</button></section>
   ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
@@ -452,7 +454,7 @@ function render() {
   const av = document.getElementById("armyView"); if (av) av.onchange = () => send({ t: "settings", armyView: av.checked });
   app.querySelectorAll(".gbots").forEach(td => td.querySelectorAll("input").forEach(i => i.onchange = () => send({ t: "gbots", user: td.dataset.user,
     games: [...td.querySelectorAll("[data-bg]:checked")].map(x => x.dataset.bg), sizes: [...td.querySelectorAll("[data-bs]:checked")].map(x => +x.dataset.bs) })));
-  const sg = document.getElementById("setGame"); if (sg) sg.onchange = () => send({ t: "settings", game: sg.value });
+  app.querySelectorAll("[data-exp]").forEach(x => x.onchange = () => send({ t: "settings", game: normGame([...app.querySelectorAll("[data-exp]:checked")].map(y => y.dataset.exp).join("+")) }));
   const sz = document.getElementById("setSize"); if (sz) sz.onchange = () => send({ t: "settings", size: +sz.value });
 }
 document.addEventListener("keydown", e => {
