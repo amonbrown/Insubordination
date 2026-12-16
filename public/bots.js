@@ -5,6 +5,8 @@ import * as M from "./multi.js";
 const P = new URLSearchParams(location.search);
 const GAME = P.get("game") === "ef" ? "sf+ef" : M.normGame(P.get("game"));
 const NP = [2, 3, 4].includes(+P.get("size")) ? +P.get("size") : 2;
+const ARMY_OK = P.get("army") === "1"; // "View my army": always for special guests, the teacher's toggle for a class
+let armyOpen = false;
 const app = document.getElementById("app");
 let g = null, view = null, timer = null, autoNext = null;
 
@@ -146,7 +148,8 @@ function render() {
     ${multiBoardHTML(view, { me })}
     <div class="mcenter">${mid}${actHTML}</div>
     <div class="myarea"><div class="lbl" style="margin-top:0">YOUR HAND</div><div class="hand">${g.hands[0].map(c => cardImg(cardSrc(0, c), canPickNow ? "pick" : "", canPickNow ? `data-c="${c}" title="Play the ${esc(rank(c))}"` : `title="${esc(rank(c))}"`)).join("") || '<i class="muted">empty</i>'}</div>
-      ${sp.map(c => `<div class="sphelp">★ <b>${esc(rank(c))}:</b> ${esc(STEXT[c])}</div>`).join("")}${intel}</div></section>
+      ${sp.map(c => `<div class="sphelp">★ <b>${esc(rank(c))}:</b> ${esc(STEXT[c])}</div>`).join("")}${intel}
+      ${ARMY_OK ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}</div></section>
     <aside class="panel"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, g.names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
   app.querySelectorAll(".card.pick[data-c]").forEach(e => e.onclick = () => pick(/^\d+$/.test(e.dataset.c) ? +e.dataset.c : e.dataset.c));
   app.querySelectorAll("[data-act]").forEach(e => e.onclick = () => {
@@ -154,6 +157,13 @@ function render() {
     act(() => M.doAct(g, 0, c, null));
   });
   app.querySelectorAll("[data-opt]").forEach(e => e.onclick = () => { const c = playAsk; playAsk = null; if (!e.dataset.opt) { render(); return; } pick(c, e.dataset.opt); });
+  if (ARMY_OK && armyOpen) {
+    app.insertAdjacentHTML("beforeend", armyHTML({ ...view, me: 0 }, g.hands[0]));
+    const close = () => { armyOpen = false; render(); };
+    document.getElementById("armyClose").onclick = close;
+    document.getElementById("armyOv").onclick = e => { if (e.target.id === "armyOv") close(); };
+  }
+  const ab = document.getElementById("armyBtn"); if (ab) ab.onclick = () => { armyOpen = true; render(); };
   const nb = document.getElementById("nextBtn"); if (nb) nb.onclick = next;
   const a2 = document.getElementById("again2"); if (a2) a2.onclick = newGame;
   bindAgain();

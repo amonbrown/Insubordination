@@ -105,6 +105,7 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 <script src="/common.js"></script>
 <script>
 const app = document.getElementById("app");
+let armyOK = false; // may this player view their army? (always for special guests; the teacher's toggle in a class)
 let playAsk = null, playOpt = null; // a Codebreak or Disguise waiting for its choice
 let gpref = { game: "base", size: 2 }, myPicks = [], guest = null, howOpen = false, galleryOpen = false, lobby = null, ws = null, code = "", myName = "", state = null, tour = null, held = null, record = null, fatal = "", timers = {}, retry = 0, connected = false, myPick = null, armyOpen = false, rulesOpen = false, chk = [8, 3];
 
@@ -245,6 +246,7 @@ function connect() {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.t === "you") { myName = m.name; if (!guest) { store("insub-sid-" + code, m.sid); store("insub-name", m.name); } }
     else if (m.t === "state") {
+      armyOK = !!m.armyView;
       // a finished game stays on screen until the student clicks through to the next tournament match
       if (state && state.phase === "over" && m.game && m.game.id !== state.id && !held) held = state;
       if (held && (!m.game || !m.tour)) held = null;
@@ -314,7 +316,7 @@ function openPractice(game, size) {
   game = game || (T && T.game) || "base"; size = size || (T && T.size) || 2;
   const ov = document.createElement("div"); ov.id = "practiceOv"; ov.className = "pov";
   ov.innerHTML = `<div class="pbar"><b>PLAY THE COMPUTER · ${esc(gameName(game, size)).toUpperCase()} · ${size} PLAYERS</b><span id="pmsg">${guest ? "" : "You'll get a 10-second warning when your next game is ready."}</span><span style="flex:1"></span><button class="btn" id="pClose">Close</button></div>
-    <iframe src="/bots.html?embed=1&game=${encodeURIComponent(game)}&size=${size}" title="Play the computer"></iframe>`;
+    <iframe src="/bots.html?embed=1&game=${encodeURIComponent(game)}&size=${size}${guest || armyOK ? "&army=1" : ""}" title="Play the computer"></iframe>`;
   document.body.appendChild(ov);
   document.getElementById("pClose").onclick = closePractice;
 }
@@ -551,18 +553,6 @@ function rulesHTML(me) {
         <div class="check"><select id="chkA" aria-label="First card">${opts(chk[0])}</select><span>vs</span><select id="chkB" aria-label="Second card">${opts(chk[1])}</select></div>
         <div class="verdict" id="verdict">${verdict(chk[0], chk[1])}</div></div>
     </div>${state && state.sf ? `<div class="rbox" style="margin-top:14px"><h3>SPECIAL CARDS IN THIS GAME</h3><ul>${state.armies.filter(Boolean).map(a => SPECIALS[a].map(x => `<li><b style="color:${ARMYINFO[a].color}">${SNAME[x]}</b> (${ARMYINFO[a].name}): ${esc(STEXT[x])}</li>`).join("")).join("")}</ul></div>` : ""}</div></div>`;
-}
-// the whole army: full color = still in the draw pile, gray = in hand or already used
-function armyHTML(g, myHand) {
-  const me = g.me, groups = [["HIGH COMMAND", [11, 10, 9]], ["OFFICERS", [8, 7, 6]], ["TROOPS", [5, 4]], ["SPECIAL OPS", [3, 2, 1]]];
-  if (g.sf) groups.push(["SPECIAL FORCES", SPECIALS[armyOf(me)]]);
-  const total = 22 + (g.sf ? 2 : 0), inDeck = Object.values(g.army).reduce((a, b) => a + b, 0), inHand = myHand.length, used = total - inDeck - inHand;
-  const row = ranks => ranks.map(r => (typeof r === "string" ? [0] : [0, 1]).map(k => cardImg(cardSrc(me, r), "sm" + (k < (g.army[r] || 0) ? "" : " used"), `title="${rank(r)}: ${k < (g.army[r] || 0) ? "still in your draw pile" : "in your hand or already used"}"`)).join("")).join("");
-  return `<div class="overlay" id="armyOv"><div class="panel army" role="dialog" aria-label="Your army">
-    <div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kick2">YOUR ${aname(me).toUpperCase()} ARMY</div><h2>WHO'S LEFT TO DRAW</h2></div><button class="go" id="armyClose">Close</button></div>
-    <div class="key"><span><b>${inDeck}</b> full color: still in your draw pile</span><span><b>${inHand}</b> in your hand</span><span><b>${used}</b> already used</span><span class="muted">Gray = in your hand or already used</span></div>
-    ${groups.map(([name, ranks]) => `<div class="grp"><div class="lbl">${name}</div><div class="cards">${row(ranks)}</div></div>`).join("")}
-  </div></div>`;
 }
 
 try { guest = JSON.parse(sessionStorage.getItem("insub-guest") || "null"); } catch (e) { guest = null; }

@@ -540,7 +540,7 @@ export class Classroom extends DurableObject {
       const x = w.deserializeAttachment(); if (!x || !x.sid) continue;
       const st = s.students[x.sid]; if (!st) continue;
       const g = st.gameId && s.games[st.gameId];
-      this.send(w, { t: "state", name: st.name, game: g ? (isMulti(g) ? M.viewMulti(g, g.sids.indexOf(st.sid), { army }) : viewFor(g, g.sids.indexOf(st.sid), { army })) : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid), lobby: this.lobbyFor(st, online) });
+      this.send(w, { t: "state", name: st.name, armyView: army, game: g ? (isMulti(g) ? M.viewMulti(g, g.sids.indexOf(st.sid), { army }) : viewFor(g, g.sids.indexOf(st.sid), { army })) : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid), lobby: this.lobbyFor(st, online) });
     }
   }
 }

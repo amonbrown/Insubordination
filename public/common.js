@@ -406,3 +406,15 @@ function multiBoardHTML(g, opts = {}) {
   document.addEventListener("contextmenu", e => { if (cardAt(e.target)) e.preventDefault(); });
   window.addEventListener("scroll", hide, true);
 })();
+// the whole army: full color = still in the draw pile, gray = in hand or already used
+function armyHTML(g, myHand) {
+  const me = g.me, groups = [["HIGH COMMAND", [11, 10, 9]], ["OFFICERS", [8, 7, 6]], ["TROOPS", [5, 4]], ["SPECIAL OPS", [3, 2, 1]]];
+  if (g.sf) groups.push(["SPECIAL FORCES", SPECIALS[armyOf(me)]]);
+  const total = 22 + (g.sf ? 2 : 0), inDeck = Object.values(g.army).reduce((a, b) => a + b, 0), inHand = myHand.length, used = total - inDeck - inHand;
+  const row = ranks => ranks.map(r => (typeof r === "string" ? [0] : [0, 1]).map(k => cardImg(cardSrc(me, r), "sm" + (k < (g.army[r] || 0) ? "" : " used"), `title="${rank(r)}: ${k < (g.army[r] || 0) ? "still in your draw pile" : "in your hand or already used"}"`)).join("")).join("");
+  return `<div class="overlay" id="armyOv"><div class="panel army" role="dialog" aria-label="Your army">
+    <div class="row" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><div class="kick2">YOUR ${aname(me).toUpperCase()} ARMY</div><h2>WHO'S LEFT TO DRAW</h2></div><button class="go" id="armyClose">Close</button></div>
+    <div class="key"><span><b>${inDeck}</b> full color: still in your draw pile</span><span><b>${inHand}</b> in your hand</span><span><b>${used}</b> already used</span><span class="muted">Gray = in your hand or already used</span></div>
+    ${groups.map(([name, ranks]) => `<div class="grp"><div class="lbl">${name}</div><div class="cards">${row(ranks)}</div></div>`).join("")}
+  </div></div>`;
+}
