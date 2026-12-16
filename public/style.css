@@ -128,3 +128,6 @@ html[data-theme="af"] header,html[data-theme="cf"] header{background:rgba(0,0,0,
 .thememenu button:hover{background:#f1ede2} .thememenu button.on{background:#e9e3cc;font-weight:700}
 .thememenu .sw{width:34px;height:22px;border-radius:5px;flex:none;border:1px solid rgba(0,0,0,.25);background-size:cover}
 html[data-theme="af"] .bhead,html[data-theme="cf"] .bhead{background:rgba(0,0,0,.55);border-radius:10px;padding:8px 12px}
+.banner .btag{font-size:.8em;opacity:.85;margin-bottom:2px}
+.banner .bline{line-height:1.25}
+.banner .bpts{display:inline-block;min-width:2.2em;text-align:right;margin-right:.3em}

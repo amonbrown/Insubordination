@@ -174,7 +174,7 @@ function multiCard(g) {
   if (g.phase === "siege-reveal") status = g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!";
   if (g.phase === "call") status = `Spotter: waiting on ${g.acting.map(i => esc(n[i])).join(", ")}`;
   if (g.phase === "repair") status = `Field Repair: waiting on ${g.acting.map(i => esc(n[i])).join(", ")}`;
-  if (g.phase === "result" && g.res) status = multiBanner(g);
+  if (g.phase === "result" && g.res) status = multiBanner(g, true);
   if (g.phase === "over") status = `Finished · ${multiFinal(g, -1)[0]}`;
   return `<div class="game ${g.phase === "over" ? "over" : ""}" data-watch="${esc(g.id)}" title="Click to watch full screen">
     <div class="gh"><div><div class="vsline">${n.map((x, i) => `<b style="color:${acol(i)}">${esc(x)}</b>`).join(" vs ")}</div><div class="meta">${g.tm ? "TOURNAMENT · " : ""}${esc(gameLabel(g)).toUpperCase()} · TO ${g.target} · ROUND ${g.round}</div></div></div>

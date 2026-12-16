@@ -266,14 +266,20 @@ function battleLine(b, names) {
   const pos = i => names[i] === "You" ? `<b style="color:${acol(i)}">Your</b>` : `${nm(i)}'s`;
   return `<div class="bl">${pos(b.i)} ${rank(b.ci)} vs ${pos(b.j)} ${rank(b.cj)}: ${out}${b.hold ? ` · ${nm(b.w === b.i ? b.j : b.i)} +${b.hold} (Naval Blockade)` : ""}</div>`;
 }
-function multiBanner(g) {
+// the round's result. Each player who scored gets their own line, most points first (ties in a random order that
+// stays the same for the round). oneLine: everything on one line, for small spaces like the teacher's game list
+function multiBanner(g, oneLine) {
   const r = g.res; if (!r) return "";
   if (r.k === "sandstorm") return "SANDSTORM!";
   if (r.k === "stalemate") return "STALEMATE";
   if (r.k === "nosiege") return "SIEGE CAN'T FINISH";
-  const parts = r.gains.map((p, i) => p ? `+${p} ${esc(g.names[i]).toUpperCase()}` : "").filter(Boolean);
-  const tag = r.k === "siege" ? "SIEGE WON! " : r.k === "reinforcements" ? "REINFORCEMENTS WON! " : (r.battles || []).some(b => b.k === "upset" && b.p) ? "UPSET! " : "";
-  return tag + (parts.join(" · ") || "NOBODY SCORES");
+  const tie = i => ((g.round || 0) * 7919 + (i + 1) * 104729) % 997; // a fixed shuffle for this round, so tied players don't swap places on every refresh
+  const order = r.gains.map((p, i) => [p, i]).filter(x => x[0]).sort((a, b) => b[0] - a[0] || tie(a[1]) - tie(b[1]));
+  const tag = r.k === "siege" ? "SIEGE WON!" : r.k === "reinforcements" ? "REINFORCEMENTS WON!" : (r.battles || []).some(b => b.k === "upset" && b.p) ? "UPSET!" : "";
+  if (oneLine) return (tag ? tag + " " : "") + (order.map(([p, i]) => `+${p} ${esc(g.names[i]).toUpperCase()}`).join(" · ") || "NOBODY SCORES");
+  if (!order.length) return (tag ? tag + " " : "") + "NOBODY SCORES";
+  return (tag ? `<div class="btag">${tag}</div>` : "") +
+    order.map(([p, i]) => `<div class="bline"><span class="bpts">+${p}</span> ${esc(g.names[i]).toUpperCase()}</div>`).join("");
 }
 // Melee only, once a round is scored: who was the target (lowest card) and who were allies. null = nothing to show
 function meleeRoles(g) {
