@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order of powers · Insubordination</title>
+<link rel="stylesheet" href="/fonts.css">
+<style>
+:root{--olv:#2F3A24;--olvd:#1E2420;--paper:#F3EEE1;--khaki:#D9CFB0;--ink:#1E2420;--mute:#5b5f55;--line:#C9BF9F;--sf:#9A7414;--ef:#6E767C;--af:#4F6B2E;--cf:#3E5F7E}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;letter-spacing:.03em;line-height:1.05;margin:0}
+.top{background:var(--olv);color:var(--paper);padding:26px 16px 20px}
+.top .in,main{max-width:900px;margin:0 auto}
+.top h1{font-size:clamp(34px,7vw,52px)}
+.top p{color:var(--khaki);margin:8px 0 0;max-width:62ch}
+.kick{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:12px;letter-spacing:.18em;color:var(--khaki)}
+.bar{z-index:2;background:var(--paper);border-bottom:1px solid var(--line);padding:10px 16px}
+.bar .in{max-width:900px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input[type=search]{flex:1 1 200px;font:16px system-ui,sans-serif;min-height:44px;padding:0 12px;border:1.5px solid var(--olv);border-radius:8px;background:#fff;color:var(--ink)}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--c);background:transparent;color:var(--ink);font:600 14px system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--c);color:#fff}
+.chip:focus-visible,input:focus-visible{outline:3px solid var(--sf);outline-offset:2px}
+main{padding:18px 16px 50px}
+.phase{margin:26px 0 8px;display:flex;align-items:baseline;gap:12px;border-bottom:3px solid var(--olv);padding-bottom:6px}
+.phase h2{font-size:clamp(28px,5vw,38px)}
+.phase .n{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:900;font-size:38px;color:var(--olv);line-height:1}
+.phase p{margin:0;color:var(--mute);font-size:14px}
+.stage{margin:14px 0 4px;display:flex;gap:10px;align-items:baseline}
+.stage h3{font-size:22px;color:var(--olv)}
+.stage .num{flex:none;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:12px;background:var(--olv);color:var(--paper);border-radius:4px;padding:2px 7px}
+.note{margin:0 0 6px;font-size:14px;color:var(--mute)}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+li b{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-weight:800;font-size:18px;letter-spacing:.03em;display:block;line-height:1.1}
+.ed{display:inline-block;font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:10px;letter-spacing:.08em;color:#fff;border-radius:3px;padding:1px 6px;margin-top:3px}
+.empty{color:var(--mute);font-style:italic;padding:20px 0}
+.foot{margin-top:30px;padding:14px;border:1.5px solid var(--olv);border-radius:8px;background:#fbf8f0;font-size:14px}
+a{color:var(--af)}
+@media(min-width:700px){.bar{position:sticky;top:0}}
+@media(max-width:560px){li{grid-template-columns:minmax(0,1fr)}.chip{min-height:40px;padding:0 11px;font-size:13px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<header class="top"><div class="in">
+<div class="kick">INSUBORDINATION · FIELD MANUAL</div>
+<h1>Order of powers</h1>
+<p>Every special card from Special Forces, Elite Forces, Allied Forces and Covert Forces, in the order its power happens. Use it whenever specials from different editions are revealed together. When two cards are in the same step, both happen.</p>
+</div></header>
+<div class="bar"><div class="in" id="bar">
+<input type="search" id="q" placeholder="Find a card, like Mirage" aria-label="Find a card">
+</div></div>
+<main id="main"><p class="empty">Loading the order of powers…</p></main>
+<script>
+{
+const ED = {sf:["Special Forces","--sf"], ef:["Elite Forces","--ef"], af:["Allied Forces","--af"], cf:["Covert Forces","--cf"]};
+const C = { // card name and edition
+ FLAG:["Flagship","sf"],HOLD:["Naval Blockade","sf"],VINES:["Vines","sf"],SCOUT:["Scout","sf"],MIRAGE:["Mirage","sf"],SAND:["Sandstorm","sf"],SWAP:["Spotter","sf"],PHANTOM:["Phantom","sf"],
+ STEAM:["Steamroller","sf"],BLITZ:["Blitz","sf"],INTERCEPT:["Intercept","sf"],LIGHTNING:["Lightning Strike","sf"],TRAP:["Booby Trap","sf"],FIELD:["Field Repair","sf"],DIVE:["Dive Bomb","sf"],WING:["Wingman","sf"],
+ LANDSLIDE:["Rampart Drop","ef"],CORNER:["Cornerstone","ef"],FLARE:["Flare","ef"],SUNBURST:["Sunburst","ef"],THORNS:["Thorns","ef"],ROSEGUARD:["Rose Guard","ef"],SUNRISE:["Sunrise","ef"],RESCUE:["Rescue","ef"],
+ OLDTRICK:["Old Trick","ef"],VETERAN:["Veteran","ef"],KINGSGUARD:["King's Guard","ef"],CROWN:["Crown","ef"],FANFARE:["Fanfare","ef"],REVEILLE:["Reveille","ef"],LIGHTARMOR:["Light Armor","ef"],TITAN:["Anvil","ef"],
+ OUTRIDER:["Outrider","af"],FLANK:["Flanking Ride","af"],VOLLEY:["Arrow Volley","af"],LONGSHOT:["Longshot","af"],LIFELINE:["Lifeline","af"],SEARCH:["Search and Rescue","af"],HIBERNATE:["Hibernate","af"],ICEBRIDGE:["Ice Bridge","af"],
+ RAID:["Raid","af"],AMBUSH:["Canyon Ambush","af"],STANDFIRM:["Stand Firm","af"],COUNTER:["Counterstrike","af"],SUPPLY:["Supply Train","af"],SWITCH:["Track Switch","af"],BACKDRAFT:["Backdraft","af"],SCORCHED:["Scorched Earth","af"],
+ CODEBREAK:["Codebreak","cf"],SCRAMBLE:["Scramble","cf"],DISGUISE:["Disguise","cf"],IMPOSTOR:["Impostor","cf"],TRUCE:["Truce","cf"],CEASEFIRE:["Ceasefire","cf"],ORBITSCAN:["Orbital Scan","cf"],UPLINK:["Uplink","cf"],
+ NIGHTWATCH:["Night Watch","cf"],SENTRY:["Sentry Post","cf"],SHATTER:["Shatter","cf"],CUTTHROAT:["Cutthroat","cf"],BATTLEPLAN:["Battle Plan","cf"],COUNCIL:["Overrule","cf"],BRAVERY:["Bravery","cf"],PROMOTION:["Promotion","cf"]};
+// The order follows the online game's rules engine, step by step.
+const PHASES = [
+ {n:1, t:"Before the reveal", p:"Powers that change how cards are chosen or played this round.", stages:[
+  {t:"Carried over from last round", note:"These were earned last round and now take effect.", items:[
+   ["REVEILLE","Players it beat last round choose and reveal their card first."],
+   ["WING","Its player plays two cards side by side this round."],
+   ["BLITZ","Your card this round counts 1 rank higher."],
+   ["ICEBRIDGE","Your card this round counts 2 ranks higher."],
+   ["CEASEFIRE","No upsets can happen this round."],
+   ["SENTRY","Your card this round can't be upset."],
+   ["PROMOTION","Your card this round is promoted to the next High Command rank."]]},
+  {t:"Make your call", items:[["CODEBREAK","Call it before anyone reveals: Lieutenant or lower, or Captain or higher."]]}
+ ]},
+ {n:2, t:"After the reveal", p:"Everything that happens once the cards are face up, in this order.", stages:[
+  {t:"Round-canceling cards", note:"If one of these is played, nothing else in this phase happens.", items:[
+   ["SAND","Cancels the round. All revealed cards are discarded and nobody scores. Sandstorm goes before Truce."],
+   ["TRUCE","Nobody battles. Everyone scores 1 (in Melee, the Truce player scores 2)."]]},
+  {t:"On the reveal", items:[
+   ["LIFELINE","If you're behind by 3 or more, score 1 right away."],
+   ["PHANTOM","In Melee it counts as a General."],
+   ["VETERAN","If you're behind, it plays as a General."]]},
+  {t:"Steal a power", items:[["INTERCEPT","Steals another special's power; that card plays only as its rank. Nothing to steal? See the leader's hand (Wiretap)."]]},
+  {t:"Call in a card", items:[["SWAP","Calls in a card from your hand to replace it (not High Command), then draws 1."]]},
+  {t:"See a hand", items:[
+   ["SCOUT","The opponent (or leader) shows you their hand."],
+   ["FLARE","The opponent (or leader) shows you their hand."]]},
+  {t:"Copy a card", items:[["MIRAGE","Copies the highest card on the table, including a called-in card. In 2-player it starts a siege."]]},
+  {t:"Before the battle", items:[
+   ["ORBITSCAN","Look at the top 3 cards of a deck."],
+   ["OUTRIDER","Marks the deck it will look at after the round."],
+   ["FLANK","2-player: battles the top card of their deck instead. Melee: battles any player you pick."],
+   ["DISGUISE","Becomes a copy of your best card in your discard pile (up to a Colonel), or stays a Saboteur."],
+   ["COUNCIL","2-player: counts as a General against an Officer. Melee: you pick the target for everyone."],
+   ["SWITCH","You may switch to another card's rank, which starts a siege (Melee: a standoff)."],
+   ["TRAP","In Melee it counts as a Sergeant when finding the target."],
+   ["NIGHTWATCH","In Melee it counts as a Sergeant when finding the target."]]},
+  {t:"The battle", note:"Each battle is checked in this order. The first rule that applies decides it.", items:[
+   ["TRAP","Beats any Officer or High Command card for 2. Loses to Phantom, Troops and Special Ops."],
+   ["CODEBREAK","A right call wins (2 points, or 1 in Melee)."],
+   ["NIGHTWATCH","Beats every card below a Lieutenant for 2 (1 in Melee); loses to Lieutenants and up."],
+   ["VINES","The other card counts 3 ranks lower."],
+   ["SUNRISE","Same rank? Sunrise wins for 1 point instead of a standoff."],
+   ["CORNER","A card 4 or more ranks higher only gets a standoff: 0 points, no siege."],
+   ["LIGHTARMOR","Against a Sniper it's a standoff. Otherwise it plays as a Spy and can upset High Command."],
+   ["DIVE","Counts as a Spy against High Command."],
+   ["OLDTRICK","A Spy that also upsets Colonels."],
+   ["VOLLEY","A Sniper that upsets any Officer."],
+   ["AMBUSH","A Sniper that upsets Captains, Colonels and High Command."],
+   ["IMPOSTOR","A Spy that also upsets Officers like a Sniper."],
+   ["CUTTHROAT","A Saboteur that also upsets Officers."],
+   ["BRAVERY","A Lieutenant that can upset High Command."],
+   ["PHANTOM","Can't be upset."],
+   ["VETERAN","Can't be upset."],
+   ["KINGSGUARD","Spies, Saboteurs and Dive Bomb can't upset it."],
+   ["ROSEGUARD","Snipers can't upset it."],
+   ["COUNTER","If it gets upset, it wins instead for 1."],
+   ["STANDFIRM","If it would lose, the battle is a standoff: nobody scores."]]},
+  {t:"Score", note:"Points for each battle are worked out in this order.", items:[
+   ["LONGSHOT","A win scores 3."],
+   ["VINES","In Melee a Vines win scores only 1."],
+   ["LIGHTNING","A win scores double."],
+   ["STEAM","A win scores at least 2."],
+   ["FANFARE","A win scores at least 2."],
+   ["CROWN","+1 for beating a Lieutenant, Captain or Colonel."],
+   ["TITAN","The player who beats it scores 1 less."],
+   ["HOLD","If it loses, the winner scores 0. In Melee, Cobalt also scores 1 for each battle it loses."],
+   ["RESCUE","If it loses, the winner scores 0."],
+   ["LIGHTARMOR","If it loses, the winner scores 0."],
+   ["MIRAGE","In Melee, +1 for each battle it wins. In a 2-player siege, Amber scores 1 extra."],
+   ["THORNS","If it loses, you still score 1."],
+   ["RAID","If it wins, you score nothing, but the loser loses 1."],
+   ["SCORCHED","Nobody scores this round."]]}
+ ]},
+ {n:3, t:"Before the next turn", p:"Powers that act after the battle, before anyone draws for the next round.", stages:[
+  {t:"Right after the battle", items:[
+   ["LANDSLIDE","The loser discards the top 2 cards of their deck."],
+   ["BACKDRAFT","If it loses, the winner discards one of their cards without looking."],
+   ["SUPPLY","If it wins, draw 2 cards now (discard 1 before the next round)."],
+   ["UPLINK","If it wins, a player it beat shows you their hand."],
+   ["SCRAMBLE","Every opponent shuffles their hand into their deck and draws the same number."],
+   ["SCORCHED","Everyone shuffles their hand into their deck and draws 4."],
+   ["HIBERNATE","Shuffles back into your deck instead of the discard pile."]]},
+  {t:"Set up next round", note:"These take effect at the start of the next round.", items:[
+   ["FLAG","If it won, draw 1 extra card (hold 5)."],
+   ["RESCUE","If it lost, draw 1 extra card (hold 5)."],
+   ["SHATTER","If it lost, the winner draws up to only 3 cards for the rest of the game."],
+   ["BLITZ","If it won, your next card counts 1 rank higher."],
+   ["WING","If it won, next round you play two cards."],
+   ["REVEILLE","If it won, the players it beat reveal first next round."],
+   ["ICEBRIDGE","Your next card counts 2 ranks higher."],
+   ["SENTRY","Your next card can't be upset."],
+   ["CEASEFIRE","No upsets can happen next round."],
+   ["PROMOTION","If it lost, your next card is promoted."]]},
+  {t:"Choices before you draw", items:[
+   ["OUTRIDER","Look at the top card of the deck: leave it, or put it on the bottom."],
+   ["SEARCH","If it won, put any card from your discard pile on top of your deck."],
+   ["SUPPLY","Discard 1 of the 2 cards you drew."],
+   ["BATTLEPLAN","If it won, look at your top 3 cards and add one to your hand."],
+   ["SUNBURST","If it won, look at the loser's hand and pick one card for them to discard."],
+   ["FIELD","Take one card from your discard pile back into your hand."]]}
+ ]}
+];
+const on = {sf:true, ef:true, af:true, cf:true};
+const bar = document.getElementById('bar'), main = document.getElementById('main'), q = document.getElementById('q');
+for (const [k, [name, v]] of Object.entries(ED)) {
+  const b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.id = 'ed-' + k;
+  b.style.setProperty('--c', `var(${v})`); b.setAttribute('aria-pressed', 'true'); b.textContent = name;
+  b.addEventListener('click', () => { on[k] = !on[k]; b.setAttribute('aria-pressed', String(on[k])); draw(); });
+  bar.appendChild(b);
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function draw() {
+  const term = q.value.trim().toLowerCase();
+  let html = '', step = 0, shown = 0;
+  for (const ph of PHASES) {
+    let body = '';
+    for (const st of ph.stages) {
+      step++;
+      const items = st.items.filter(([k, txt]) => on[C[k][1]] && (!term || C[k][0].toLowerCase().includes(term) || txt.toLowerCase().includes(term)));
+      if (!items.length) continue;
+      shown += items.length;
+      body += `<div class="stage"><span class="num">STEP ${step}</span><h3>${esc(st.t)}</h3></div>` + (st.note ? `<p class="note">${esc(st.note)}</p>` : '') +
+        '<ul>' + items.map(([k, txt]) => { const [nm, e] = C[k]; return `<li><span><b>${esc(nm)}</b><span class="ed" style="background:var(${ED[e][1]})">${esc(ED[e][0].toUpperCase())}</span></span><span>${esc(txt)}</span></li>`; }).join('') + '</ul>';
+    }
+    if (body) html += `<section><div class="phase"><span class="n">${ph.n}</span><div><h2>${esc(ph.t)}</h2><p>${esc(ph.p)}</p></div></div>${body}</section>`;
+  }
+  main.innerHTML = (html || '<p class="empty">No card matches. Try another name, or turn an edition back on.</p>') +
+    '<div class="foot"><b>Same step, two cards?</b> Both happen. Each card still follows its own rule, and anything a card says overrides this list. The online game at <a href="/">warwithstrategy.com</a> plays every card in exactly this order.</div>';
+}
+q.addEventListener('input', draw);
+draw();
+}
+</script>
+</body></html>
