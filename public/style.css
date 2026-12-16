@@ -107,3 +107,24 @@ img.card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .roleline.tgt{background:#fbe5df;border-color:#c8553d}
 .roleline.open{background:#f1ead3;border-color:#c9a227}
 .nextin{margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.08em;color:var(--dim)}
+/* ----- themes: match the board editions. Picked with the 🎨 button in the corner, saved on each device ----- */
+html[data-theme="sf"]{--olv:#2E2A1C;--line:#C9A227;--dim:#6E6340}
+html[data-theme="sf"] body{background-color:#2E2A1C;background-image:repeating-linear-gradient(45deg,rgba(201,162,39,.10) 0 2px,transparent 2px 22px)}
+html[data-theme="sf"] .panel{box-shadow:0 0 0 3px #C9A227,0 10px 30px rgba(0,0,0,.4)}
+html[data-theme="ef"]{--olv:#2F363D;--paper:#F4F5F3;--line:#AEB8C1;--dim:#66717C}
+html[data-theme="ef"] body{background-color:#2F363D;background-image:repeating-linear-gradient(45deg,rgba(174,184,193,.10) 0 2px,transparent 2px 22px)}
+html[data-theme="ef"] .panel{box-shadow:0 0 0 3px #AEB8C1,0 10px 30px rgba(0,0,0,.4)}
+html[data-theme="af"]{--olv:#3E4D26;--paper:#E9E3CC;--line:#9AA57A;--ink:#262A1E;--dim:#706A52}
+html[data-theme="af"] body{background:#55603A url(/themes/camo_allied.png) repeat;background-size:360px}
+html[data-theme="af"] .panel{box-shadow:0 0 0 3px #4E6130,0 10px 30px rgba(0,0,0,.45)}
+html[data-theme="cf"]{--olv:#1A222D;--paper:#E4EAF0;--line:#8E9BAA;--ink:#18202A;--dim:#556273}
+html[data-theme="cf"] body{background:#3A3F46 url(/themes/camo_covert.png) repeat;background-size:360px;image-rendering:pixelated}
+html[data-theme="cf"] .panel{box-shadow:0 0 0 3px #4E5A69,0 10px 30px rgba(0,0,0,.45)}
+html[data-theme="af"] header,html[data-theme="cf"] header{background:rgba(0,0,0,.45);border-radius:0 0 12px 12px}
+.themebtn{position:fixed;right:14px;bottom:14px;z-index:900;border:2px solid var(--line);background:var(--olv);color:var(--paper);border-radius:22px;padding:8px 14px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.thememenu{position:fixed;right:14px;bottom:58px;z-index:901;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:220px}
+.thememenu .tt{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.16em;color:#666;padding:4px 8px}
+.thememenu button{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:8px;border-radius:8px;font-size:14px;cursor:pointer;text-align:left;color:#1E2420}
+.thememenu button:hover{background:#f1ede2} .thememenu button.on{background:#e9e3cc;font-weight:700}
+.thememenu .sw{width:34px;height:22px;border-radius:5px;flex:none;border:1px solid rgba(0,0,0,.25);background-size:cover}
+html[data-theme="af"] .bhead,html[data-theme="cf"] .bhead{background:rgba(0,0,0,.55);border-radius:10px;padding:8px 12px}

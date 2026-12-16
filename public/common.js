@@ -1,4 +1,29 @@
 // Shared display helpers for the student page and teacher dashboard.
+// ----- website theme: matches a board edition. Saved on this device; the 🎨 button in the corner changes it -----
+const THEMES = [["base", "Base game", "#2F3A24"], ["sf", "Special Forces", "linear-gradient(135deg,#2E2A1C 60%,#C9A227 60%)"], ["ef", "Elite Forces", "linear-gradient(135deg,#2F363D 60%,#AEB8C1 60%)"],
+  ["af", "Allied Forces", "url(/themes/camo_allied.png)"], ["cf", "Covert Forces", "url(/themes/camo_covert.png)"]];
+function setTheme(k) { if (!THEMES.some(t => t[0] === k)) k = "base"; document.documentElement.dataset.theme = k; try { localStorage.setItem("insub-theme", k); } catch (e) {} }
+(function () {
+  let k = "base"; try { k = localStorage.getItem("insub-theme") || "base"; } catch (e) {}
+  document.documentElement.dataset.theme = THEMES.some(t => t[0] === k) ? k : "base";
+  window.addEventListener("storage", e => { if (e.key === "insub-theme") setTheme(e.newValue); }); // other tabs, and the play-the-computer window
+  if (/[?&]embed=1/.test(location.search)) return; // the computer game inside a page: no second button
+  function add() {
+    const b = document.createElement("button"); b.className = "themebtn"; b.textContent = "🎨 Theme"; b.title = "Change the website colors to match a board"; document.body.appendChild(b);
+    let menu = null;
+    const close = () => { if (menu) { menu.remove(); menu = null; } };
+    b.onclick = e => {
+      e.stopPropagation(); if (menu) return close();
+      menu = document.createElement("div"); menu.className = "thememenu";
+      const cur = document.documentElement.dataset.theme;
+      menu.innerHTML = `<div class="tt">WEBSITE THEME</div>` + THEMES.map(([k, t, bg]) => `<button data-th="${k}" class="${cur === k ? "on" : ""}"><span class="sw" style="background:${bg};background-size:cover"></span>${t}</button>`).join("");
+      menu.onclick = ev => { const x = ev.target.closest("[data-th]"); if (x) { setTheme(x.dataset.th); close(); } ev.stopPropagation(); };
+      document.body.appendChild(menu);
+    };
+    document.addEventListener("click", close);
+  }
+  if (document.body) add(); else document.addEventListener("DOMContentLoaded", add);
+})();
 const N = {1:"Saboteur",2:"Spy",3:"Sniper",4:"Corporal",5:"Sergeant",6:"Lieutenant",7:"Captain",8:"Colonel",9:"General",10:"Marshal",11:"Commander"};
 const SLUG = {1:"01_saboteur",2:"02_spy",3:"03_sniper",4:"04_corporal",5:"05_sergeant",6:"06_lieutenant",7:"07_captain",8:"08_colonel",9:"09_general",10:"10_marshal",11:"11_commander"};
 // ----- armies and special cards -----
