@@ -47,7 +47,7 @@ export const SNAME = { FLAG: "Flagship", HOLD: "Naval Blockade", VINES: "Vines",
   OUTRIDER: "Outrider", FLANK: "Flanking Ride", VOLLEY: "Arrow Volley", LONGSHOT: "Longshot", LIFELINE: "Lifeline", SEARCH: "Search and Rescue", HIBERNATE: "Hibernate", ICEBRIDGE: "Ice Bridge",
   RAID: "Raid", AMBUSH: "Canyon Ambush", STANDFIRM: "Stand Firm", COUNTER: "Counterstrike", SUPPLY: "Supply Train", SWITCH: "Track Switch", BACKDRAFT: "Backdraft", SCORCHED: "Scorched Earth",
   CODEBREAK: "Codebreak", SCRAMBLE: "Scramble", DISGUISE: "Disguise", IMPOSTOR: "Impostor", TRUCE: "Truce", CEASEFIRE: "Ceasefire", ORBITSCAN: "Orbital Scan", UPLINK: "Uplink",
-  NIGHTWATCH: "Night Watch", SENTRY: "Sentry Post", SHATTER: "Shatter", CUTTHROAT: "Cutthroat", BATTLEPLAN: "Battle Plan", COUNCIL: "Council Vote", BRAVERY: "Bravery", PROMOTION: "Promotion" };
+  NIGHTWATCH: "Night Watch", SENTRY: "Sentry Post", SHATTER: "Shatter", CUTTHROAT: "Cutthroat", BATTLEPLAN: "Battle Plan", COUNCIL: "Overrule", BRAVERY: "Bravery", PROMOTION: "Promotion" };
 const N = { 1: "Saboteur", 2: "Spy", 3: "Sniper", 4: "Corporal", 5: "Sergeant", 6: "Lieutenant", 7: "Captain", 8: "Colonel", 9: "General", 10: "Marshal", 11: "Commander" };
 export const cname = c => typeof c === "string" ? SNAME[c] || c : N[c] || "?";
 export const TARGET = { 2: 10, 3: 12, 4: 14 };
@@ -125,7 +125,8 @@ export function pickCard(g, i, c, opt) {
   return true;
 }
 // the number card Disguise can copy: the top number card of your discard pile, or null
-export function disguiseCopy(g, i) { const d = g.disc[i] || []; for (let k = d.length - 1; k >= 0; k--) if (typeof d[k] === "number") return d[k]; return null; }
+// the rank card Disguise can copy: the highest rank card in your discard pile, up to a Colonel (specials don't count), or null
+export function disguiseCopy(g, i) { const d = (g.disc[i] || []).filter(c => typeof c === "number" && c <= 8); return d.length ? Math.max(...d) : null; }
 export function allPicked(g) { return g.t.plays.every((p, i) => p && p.length >= g.t.need[i]); }
 
 // ---------- fighters ----------
@@ -158,7 +159,7 @@ function compare(a, b, melee) {
   let ra = a.rank, rb = b.rank;
   if (has(a, "vines")) rb -= 3;
   if (has(b, "vines")) ra -= 3;
-  const ups = (x, rx, y, ry) => !NOUPS && !has(y, "noupset") && !has(y, "veteran") && !(has(y, "nospy") && (rx === 2 || has(x, "dive"))) && ((((rx === 1 || rx === 2) || has(x, "dive")) && ry >= 9) || (has(x, "oldtrick") && ry === 8) || (rx === 3 && (ry === 7 || ry === 8 || (ry === 6 && (has(x, "flare") || has(x, "volley"))) || (ry >= 9 && has(x, "ambush"))) && !has(y, "nosniper"))
+  const ups = (x, rx, y, ry) => !NOUPS && !has(y, "noupset") && !has(y, "veteran") && !(has(y, "nospy") && (rx === 1 || rx === 2 || has(x, "dive"))) && ((((rx === 1 || rx === 2) || has(x, "dive")) && ry >= 9) || (has(x, "oldtrick") && ry === 8) || (rx === 3 && (ry === 7 || ry === 8 || (ry === 6 && (has(x, "flare") || has(x, "volley"))) || (ry >= 9 && has(x, "ambush"))) && !has(y, "nosniper"))
     || (has(x, "impostor") && !false && ry >= (false ? 7 : 6) && ry <= 8 && !has(y, "nosniper")) || (has(x, "cutthroat") && ry >= 6) || (has(x, "bravery") && ry >= 9));
   if (ra === rb) { if (has(a, "sunrise") && !has(b, "sunrise")) return [0, 1, "sunrise"]; if (has(b, "sunrise") && !has(a, "sunrise")) return [1, 1, "sunrise"]; return [null, 0, "standoff"]; }
   if ((has(a, "corner") && rb - ra >= 4) || (has(b, "corner") && ra - rb >= 4)) return [null, 0, "wall"];
@@ -175,7 +176,7 @@ function compare(a, b, melee) {
   if (has(win, "steam") || has(win, "fanfare")) p = Math.max(p, 2);
   if (has(win, "crown") && lose.rank >= 6) p += 1;
   if (has(lose, "titan")) p = Math.max(0, p - 1);
-  if (has(lose, "hold") || has(lose, "rescue")) p = 0;
+  if (has(lose, "hold") || has(lose, "rescue") || has(lose, "lightarmor")) p = 0; // Light Armor: if it loses, the winner scores 0
   return [w, p, k];
 }
 
@@ -189,9 +190,9 @@ function score(g, fs, mult) {
     let lead2 = lead.slice(); if (false) fs.forEach((l, x) => { if (l.some(f => has(f, "council"))) lead2[x] = 99; });
     const low = Math.min(...lead2), L = lead2.filter(x => x === low).length === 1 ? lead2.indexOf(low) : -1;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (L < 0 || i === L || j === L) pairs.push([i, j]);
-    if (!false) for (let i = 0; i < n; i++) if (fs[i].some(f => has(f, "council"))) { // Council Vote: pick the target that helps you most
+    if (!false) for (let i = 0; i < n; i++) if (fs[i].some(f => has(f, "council"))) { // Overrule: pick the target that helps you most
       let bestT = L, bv = -99;
-      const pickT = g.t && g.t.dec && g.t.dec.council && g.t.dec.council[i];
+      const pickT = g.t && g.t.dec && g.t.dec.council ? g.t.dec.council[i] : undefined;
       if (pickT !== undefined) { bestT = pickT; bv = 1e9; }
       else for (let T = 0; T < n; T++) { if (T === i) continue; let v = 0;
         for (let x = 0; x < n; x++) if (x !== T) for (const a of fs[x]) for (const b of fs[T]) { const [w, p] = compare(a, b, true); const gx = w === 0 ? p : 0, gT = w === 1 ? p : 0; if (x === i) v += gx; else v -= gx / 2; if (x === i) v -= gT; }
@@ -201,7 +202,7 @@ function score(g, fs, mult) {
     }
     if (L >= 0) for (let i = 0; i < n; i++) if (i !== L && fs[i].some(f => has(f, "flank"))) {
       let best = L, bv = -9;
-      const pickJ = g.t && g.t.dec && g.t.dec.flank && g.t.dec.flank[i];
+      const pickJ = g.t && g.t.dec && g.t.dec.flank ? g.t.dec.flank[i] : undefined;
       if (pickJ !== undefined) best = pickJ;
       else for (let j = 0; j < n; j++) if (j !== i) { let v = 0; for (const a of fs[i]) for (const b of fs[j]) { const [w, p] = compare(a, b, true); v += w === 0 ? p : w === 1 ? -p : 0; } if (v > bv) { bv = v; best = j; } }
       pairs = pairs.filter(([x, y]) => !((x === i && y === L) || (x === L && y === i))); pairs.push(i < best ? [i, best] : [best, i]);
@@ -350,8 +351,8 @@ function afterCalls(g, st) {
     break;
   }
   for (let i = 0; i < n; i++) for (const f of fs[i]) if (has(f, "disguise")) { // become any number card in your discard pile, or stay a Saboteur
-    const nums = g.disc[i].filter(c => typeof c === "number" && !(false && c >= 9));
-    const want = t.dis && t.dis[i], opts = want === "sab" || !nums.length ? [1] : [nums[nums.length - 1]]; let best = null;
+    const top = disguiseCopy(g, i);
+    const want = t.dis && t.dis[i], opts = want === "sab" || top === null ? [1] : [top]; let best = null;
     for (const r of opts) { f.rank = r; f.listed = r; const sc = score(g, fs, 1); const v = sc.gains[i] - Math.max(...sc.gains.filter((_, x) => x !== i)); if (!best || v > best[0]) best = [v, r]; }
     f.rank = best[1]; f.listed = best[1];
   }
@@ -362,7 +363,7 @@ function afterCalls(g, st) {
   if (Object.keys(act).length) { t.act = act; g.phase = "decide"; return; }
   return battle(g, st);
 }
-// choices made after the reveal: Track Switch (stay, or switch to another card's rank), and in Melee the target for Council Vote or Flanking Ride
+// choices made after the reveal: Track Switch (stay, or switch to another card's rank), and in Melee the target for Overrule or Flanking Ride
 function decideActs(g) {
   const t = g.t, n = g.n, fs = t.fs, d = t.dec, act = {};
   for (let i = 0; i < n; i++) fs[i].forEach((f, k) => {
@@ -372,7 +373,7 @@ function decideActs(g) {
       if (opts.length > 1) act[i] = { kind: "switch", k, opts, who: Object.fromEntries(opts.slice(1).map(r => [r, [...Array(n).keys()].filter(j => j !== i && fs[j].some(o => o.rank === r))])) };
       else d.done[`sw:${i}:${k}`] = true;
     }
-    if (!act[i] && n > 2 && has(f, "council") && !d.done[`council:${i}`]) act[i] = { kind: "target", why: "Council Vote", opts: [...Array(n).keys()].filter(j => j !== i) };
+    if (!act[i] && n > 2 && has(f, "council") && !d.done[`council:${i}`]) act[i] = { kind: "target", why: "Overrule", opts: [...Array(n).keys()].filter(j => j !== i) };
     if (!act[i] && n > 2 && has(f, "flank") && !d.done[`flank:${i}`]) act[i] = { kind: "target", why: "Flanking Ride", opts: [...Array(n).keys()].filter(j => j !== i) };
   });
   return act;
@@ -400,7 +401,7 @@ export function decide(g, i, v, st) {
     if (r !== f.rank) t.notes.push(`${g.names[i]}'s Track Switch switches to ${an(cname(r))} ${cname(r)}.`);
     f.rank = r;
   } else if (a.kind === "target") {
-    const key = a.why === "Council Vote" ? "council" : "flank";
+    const key = a.why === "Overrule" ? "council" : "flank";
     if (v !== null && v !== undefined && !a.opts.includes(+v)) return false;
     d.done[`${key}:${i}`] = true;
     if (v !== null && v !== undefined) { d[key][i] = +v; t.notes.push(`${g.names[i]}'s ${a.why} picks ${g.names[+v]}.`); }

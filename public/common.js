@@ -73,10 +73,10 @@ const SNAME = { FLAG: "Flagship", HOLD: "Naval Blockade", VINES: "Vines", SCOUT:
   STEAM: "Steamroller", BLITZ: "Blitz", INTERCEPT: "Intercept", LIGHTNING: "Lightning Strike", TRAP: "Booby Trap", FIELD: "Field Repair", DIVE: "Dive Bomb", WING: "Wingman",
   LANDSLIDE: "Rampart Drop", CORNER: "Cornerstone", FLARE: "Flare", SUNBURST: "Sunburst", THORNS: "Thorns", ROSEGUARD: "Rose Guard", SUNRISE: "Sunrise", RESCUE: "Rescue",
   OLDTRICK: "Old Trick", VETERAN: "Veteran", KINGSGUARD: "King's Guard", CROWN: "Crown", FANFARE: "Fanfare", REVEILLE: "Reveille", LIGHTARMOR: "Light Armor", TITAN: "Anvil",
-  OUTRIDER: "Outrider", FLANK: "Flanking Ride", VOLLEY: "Arrow Volley", LONGSHOT: "Longshot", LIFELINE: "Lifeline", SEARCH: "Search and Rescue", HIBERNATE: "Hibernate", ICEBRIDGE: "Ice Bridge",
+  OUTRIDER: "Plays as a Sergeant. Look at the top card of their deck. Leave it, or put it on the bottom of their deck. [Melee: do this to the leader's deck.]", FLANK: "Flanking Ride", VOLLEY: "Arrow Volley", LONGSHOT: "Longshot", LIFELINE: "Lifeline", SEARCH: "Search and Rescue", HIBERNATE: "Hibernate", ICEBRIDGE: "Ice Bridge",
   RAID: "Raid", AMBUSH: "Canyon Ambush", STANDFIRM: "Stand Firm", COUNTER: "Counterstrike", SUPPLY: "Supply Train", SWITCH: "Track Switch", BACKDRAFT: "Backdraft", SCORCHED: "Scorched Earth",
-  CODEBREAK: "Codebreak", SCRAMBLE: "Scramble", DISGUISE: "Disguise", IMPOSTOR: "Impostor", TRUCE: "Truce", CEASEFIRE: "Ceasefire", ORBITSCAN: "Orbital Scan", UPLINK: "Uplink",
-  NIGHTWATCH: "Night Watch", SENTRY: "Sentry Post", SHATTER: "Shatter", CUTTHROAT: "Cutthroat", BATTLEPLAN: "Battle Plan", COUNCIL: "Council Vote", BRAVERY: "Bravery", PROMOTION: "Promotion" };
+  CODEBREAK: "Rank 0. Before the reveal, call it: Lieutenant or lower, or Captain or higher. If you're right, you win and score 2 points. [Melee: finds the target as a Sergeant. In each battle, a right call wins 1.]", SCRAMBLE: "Scramble", DISGUISE: "Disguise", IMPOSTOR: "Impostor", TRUCE: "Truce", CEASEFIRE: "Ceasefire", ORBITSCAN: "Orbital Scan", UPLINK: "Uplink",
+  NIGHTWATCH: "Night Watch", SENTRY: "Sentry Post", SHATTER: "Shatter", CUTTHROAT: "Cutthroat", BATTLEPLAN: "Battle Plan", COUNCIL: "Overrule", BRAVERY: "Bravery", PROMOTION: "Promotion" };
 const SIMG = { FLAG: "flagship", HOLD: "naval_blockade", VINES: "vines", SCOUT: "scout", PHANTOM: "phantom", SWAP: "spotter", MIRAGE: "mirage", SAND: "sandstorm",
   STEAM: "steamroller", BLITZ: "blitz", INTERCEPT: "intercept", LIGHTNING: "lightning_strike", TRAP: "booby_trap", FIELD: "field_repair", DIVE: "dive_bomb", WING: "wingman",
   LANDSLIDE: "rampart_drop", CORNER: "cornerstone", FLARE: "flare", SUNBURST: "sunburst", THORNS: "thorns", ROSEGUARD: "rose_guard", SUNRISE: "sunrise", RESCUE: "rescue",
@@ -84,7 +84,7 @@ const SIMG = { FLAG: "flagship", HOLD: "naval_blockade", VINES: "vines", SCOUT: 
   OUTRIDER: "outrider", FLANK: "flanking_ride", VOLLEY: "arrow_volley", LONGSHOT: "longshot", LIFELINE: "lifeline", SEARCH: "search_and_rescue", HIBERNATE: "hibernate", ICEBRIDGE: "ice_bridge",
   RAID: "raid", AMBUSH: "canyon_ambush", STANDFIRM: "stand_firm", COUNTER: "counterstrike", SUPPLY: "supply_train", SWITCH: "track_switch", BACKDRAFT: "backdraft", SCORCHED: "scorched_earth",
   CODEBREAK: "codebreak", SCRAMBLE: "scramble", DISGUISE: "disguise", IMPOSTOR: "impostor", TRUCE: "truce", CEASEFIRE: "ceasefire", ORBITSCAN: "orbital_scan", UPLINK: "uplink",
-  NIGHTWATCH: "night_watch", SENTRY: "sentry_post", SHATTER: "shatter", CUTTHROAT: "cutthroat", BATTLEPLAN: "battle_plan", COUNCIL: "council_vote", BRAVERY: "bravery", PROMOTION: "promotion" };
+  NIGHTWATCH: "night_watch", SENTRY: "sentry_post", SHATTER: "shatter", CUTTHROAT: "cutthroat", BATTLEPLAN: "battle_plan", COUNCIL: "overrule", BRAVERY: "bravery", PROMOTION: "promotion" };
 // what each special does (Melee changes in brackets)
 const STEXT = {
   FLAG: "Plays as a Colonel. If it wins, draw 1 extra card (hold 5).",
@@ -92,12 +92,12 @@ const STEXT = {
   VINES: "Plays as a Corporal. Their card counts 3 ranks lower. [Melee: a win scores only 1.]",
   SCOUT: "Plays as a Sniper. Your opponent shows you their hand. [Melee: the leader shows you their hand. Tied? You pick.]",
   MIRAGE: "Copies your opponent's card and starts a siege. Win it for +1 point. [Melee: copies the highest card. +1 for each win.]",
-  SAND: "No rank. Both cards are discarded. Nobody scores this round.",
+  SAND: "All revealed cards are discarded. Nobody scores this round.",
   SWAP: "Rank 0. After the reveal, call in any card from your hand to replace it (not High Command), then draw 1.",
   PHANTOM: "Plays as a Colonel. It can't be upset, and it beats Booby Trap. [Melee: counts as a General.]",
   STEAM: "Plays as a Colonel. Every win scores 2.",
   BLITZ: "Plays as a Colonel. If it wins, your next card counts 1 rank higher.",
-  INTERCEPT: "Plays as a Lieutenant. Steal their special, or see their hand. [Melee: steal any special. None? See the leader's hand.]",
+  INTERCEPT: "Plays as a Lieutenant. Steal their special. No special? See their hand. [Melee: steal any special. None? See the leader's hand.]",
   LIGHTNING: "Plays as a Captain. If it wins, the battle scores double.",
   DIVE: "Plays as a Sergeant. Counts as a Spy against High Command.",
   WING: "Plays as a Lieutenant. If it wins, next round you play two cards.",
@@ -105,22 +105,22 @@ const STEXT = {
   FIELD: "Plays as a Corporal. Take a card back from your discard pile.",
   LANDSLIDE: "Plays as a Colonel. If it wins, they discard the top 2 cards of their deck. [Melee: hits every player it beats.]",
   CORNER: "Plays as a Lieutenant. A card 4 or more ranks higher only gets a standoff: 0 points, no siege.",
-  FLARE: "Plays as a Sniper. See their hand. It also upsets Lieutenants. [Melee: see the leader's hand. Tied? You pick.]",
-  SUNBURST: "Plays as a Colonel. If it wins, you pick a card from their hand for them to discard. [Melee: do it to every player it beats.]",
+  FLARE: "Plays as a Sniper. See their hand. Upsets Lieutenants, Captains and Colonels. [Melee: see the leader's hand. Tied? You pick.]",
+  SUNBURST: "Plays as a Colonel. If it wins, look at their hand and pick one card for them to discard. [Melee: do it to every player it beats.]",
   THORNS: "Plays as a Corporal. If it loses, you still score 1. [Melee: score 1 for each battle it loses.]",
   ROSEGUARD: "Plays as a Captain. Snipers can't upset it.",
-  SUNRISE: "Plays as a Captain. It wins ties (1 point) instead of starting a siege.",
+  SUNRISE: "Plays as a Captain. Against another Captain, it wins for 1 point. No siege.",
   RESCUE: "Plays as a Corporal. If it loses, they score 0 and you draw 1 extra card (hold 5). [Melee: every player it loses to scores 0.]",
   OLDTRICK: "Plays as a Spy. It also upsets Colonels.",
-  VETERAN: "Plays as a Captain. It can't be upset. Behind on points: +2 ranks. [Melee: behind means behind the leader.]",
-  KINGSGUARD: "Plays as a Marshal. Spies can't upset it (Saboteurs still can).",
-  CROWN: "Plays as a General. If it beats an Officer or higher, +1 point. [Melee: +1 for each Officer or higher it beats.]",
+  VETERAN: "Plays as a Captain. It can't be upset. If you have fewer points than your opponent, it plays as a General instead. [Melee: if you have fewer points than the leader, it plays as a General.]",
+  KINGSGUARD: "Plays as a Marshal. Spies and Saboteurs can't upset it.",
+  CROWN: "Plays as a General. If it beats a Lieutenant, Captain or Colonel, it scores 2. [Melee: each Lieutenant, Captain or Colonel it beats scores 2.]",
   FANFARE: "Plays as a Captain. A win scores 2.",
   REVEILLE: "Plays as a Sergeant. If it wins, next round they reveal their card first. [Melee: every player it beats reveals first.]",
-  LIGHTARMOR: "Plays as a Spy, so it upsets High Command. A Sniper can't beat it: that battle is a standoff.",
-  TITAN: "Plays as a General. If it loses, the winner scores 1 less.",
+  LIGHTARMOR: "Plays as a Spy, so it upsets Generals, Marshals and Commanders. Against a Sniper, it's a standoff. If it loses, the winner scores 0. [Melee: every player who beats it scores 0.]",
+  TITAN: "Plays as a General. If it loses, the winner scores 1 less point. [Melee: every player who beats it scores 1 less point.]",
   OUTRIDER: "Plays as a Sergeant. Look at the top card of their deck: leave it, or put it on the bottom. [Melee: look at the leader's deck.]",
-  FLANK: "Plays as a Lieutenant. Battles the top card of their deck; their card goes back to hand. [Melee: you pick which player to battle.]",
+  FLANK: "Plays as a Lieutenant. Battles the top card of their deck; their card goes back to hand. [Melee: instead of battling the target, it battles the card of any player you pick.]",
   VOLLEY: "Plays as a Sniper. Upsets any Officer: Lieutenant, Captain or Colonel.",
   LONGSHOT: "Plays as a Corporal. A win scores 3.",
   LIFELINE: "Plays as a Corporal. If you're behind by 3 or more, score 1 when it's revealed. [Melee: behind means behind the leader.]",
@@ -132,12 +132,12 @@ const STEXT = {
   STANDFIRM: "Plays as a Corporal. If it would lose, the battle is a standoff: nobody scores.",
   COUNTER: "Plays as a Captain. If it gets upset, it wins instead (1 point).",
   SUPPLY: "Plays as a Sergeant. If it wins, draw 2 cards, then discard 1.",
-  SWITCH: "Plays as a Lieutenant. After the reveal, you may switch this card to their rank, starting a siege. [Melee: switch to any other player's rank.]",
+  SWITCH: "Plays as a Lieutenant. After the reveal, you may switch this card to their rank, starting a siege. [Melee: switch to any other player's rank. Then find the target. Cards that match are a standoff.]",
   BACKDRAFT: "Plays as a Lieutenant. If it loses, the winner discards one of their cards without looking.",
   SCORCHED: "Rank 0. Nobody scores. Everyone shuffles their hand into their deck and draws 4.",
   CODEBREAK: "Rank 0. Before the reveal, call it: Lieutenant or lower, or Captain or higher. If you're right, you win 2. [Melee: a right call wins 1. Finds the target as a Sergeant.]",
   SCRAMBLE: "Plays as a Corporal. Your opponent shuffles their hand into their deck and draws the same number. [Melee: every opponent shuffles and redraws.]",
-  DISGUISE: "Plays as a Saboteur, or as a copy of the top number card in your discard pile.",
+  DISGUISE: "Plays as a Saboteur, or as a copy of the highest rank card in your discard pile, up to a Colonel. Specials don't count.",
   IMPOSTOR: "Plays as a Spy. Upsets High Command, and upsets Officers like a Sniper.",
   TRUCE: "Rank 0. Nobody battles. Everyone scores 1. [Melee: you score 2. Everyone else scores 1.]",
   CEASEFIRE: "Plays as a Sergeant. Next round, no upsets can happen.",
@@ -148,7 +148,7 @@ const STEXT = {
   SHATTER: "Plays as a Colonel. If it loses, the winner draws up to only 3 cards for the rest of the game.",
   CUTTHROAT: "Plays as a Saboteur. Upsets Officers as well as High Command.",
   BATTLEPLAN: "Plays as a Captain. If it wins, look at your top 3 cards and add one to your hand.",
-  COUNCIL: "Plays as a Lieutenant. Counts as a General against an Officer. [Melee: you pick the target.]",
+  COUNCIL: "Plays as a Lieutenant. Counts as a General against an Officer. [Melee: you pick the target for everyone this round.]",
   BRAVERY: "Plays as a Lieutenant. It can upset High Command.",
   PROMOTION: "Plays as a Sergeant. If it loses, your next card is promoted to the next High Command rank.",
 };
@@ -233,7 +233,7 @@ function actBoxHTML(g, me) {
   if (a.kind === "burst") return box("Sunburst!", `Pick a card from ${esc(g.names[a.from])}'s hand for them to discard:` + cards(a.from, a.opts, "Discard their"));
   if (a.kind === "switch") return box("Track Switch!", "Stay a Lieutenant, or switch to another card's rank (matching it starts a siege when every card ties):" +
     btns(a.opts.map((r, x) => [r, x === 0 ? `Stay ${an(rank(r))} ${esc(rank(r))}` : `Switch to ${esc(rank(r))}${a.who && a.who[r] ? ` (${a.who[r].map(j => esc(g.names[j])).join(", ")})` : ""}`])));
-  if (a.kind === "target") return box(`${esc(a.why)}!`, (a.why === "Council Vote" ? "Pick the target: everyone else battles that player." : "Pick which player your Flanking Ride battles.") + btns(a.opts.map(pl)));
+  if (a.kind === "target") return box(`${esc(a.why)}!`, (a.why === "Overrule" ? "Pick the target for everyone: every other card battles that player." : "Pick which player your Flanking Ride battles.") + btns(a.opts.map(pl)));
   if (a.kind === "outrider") return box("Outrider!", `The top card of ${esc(g.names[a.from])}'s deck is ${an(rank(a.card))} <b>${esc(rank(a.card))}</b>. Leave it there, or send it to the bottom?<div class="hand" style="margin-top:8px">${cardImg(cardSrc(a.from, a.card), "sm", `title="${esc(rank(a.card))}"`)}</div>` + btns([["keep", "Leave it on top"], ["bottom", "Send it to the bottom"]]));
   if (a.kind === "search") return box("Search and Rescue!", "Pick a card from your discard pile to put on top of your deck:" + cards(me, a.opts, "Rescue"));
   if (a.kind === "supply") return box("Supply Train!", "You drew 2 cards. Now discard 1 card from your hand:" + cards(me, a.opts, "Discard"));
@@ -243,7 +243,7 @@ function actBoxHTML(g, me) {
 // the choice made when playing Codebreak or Disguise. Returns HTML for a small chooser, or "" for any other card
 function playChoiceHTML(c, g) {
   if (c === "CODEBREAK") return `<div class="actbox"><b>Codebreak: call it!</b> What will your opponent${g.n > 2 ? "s" : ""} play?<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="go" data-opt="low">Lieutenant or lower</button><button class="go" data-opt="high">Captain or higher</button><button data-opt="" style="background:#fff;color:#333;border:1.5px solid #999;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer">Cancel</button></div></div>`;
-  if (c === "DISGUISE") { const top = g.disguiseTop; return `<div class="actbox"><b>Disguise:</b> how does it play?<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="go" data-opt="sab">As a Saboteur</button>${top ? `<button class="go" data-opt="copy">As ${an(rank(top))} ${esc(rank(top))} (top of your discard pile)</button>` : ""}<button data-opt="" style="background:#fff;color:#333;border:1.5px solid #999;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer">Cancel</button></div></div>`; }
+  if (c === "DISGUISE") { const top = g.disguiseTop; return `<div class="actbox"><b>Disguise:</b> how does it play?<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="go" data-opt="sab">As a Saboteur</button>${top ? `<button class="go" data-opt="copy">As ${an(rank(top))} ${esc(rank(top))} (highest in your discard pile, up to a Colonel)</button>` : ""}<button data-opt="" style="background:#fff;color:#333;border:1.5px solid #999;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer">Cancel</button></div></div>`; }
   return "";
 }
 // what a player has seen: a hand (Scout, Flare, Wiretap, Uplink) or the top of a deck (Orbital Scan)
