@@ -254,7 +254,7 @@ export class Classroom extends DurableObject {
         const v = m.card === null || m.card === undefined ? null : typeof m.card === "number" ? m.card : String(m.card).slice(0, 12);
         if (!M.doAct(g, i, v, s.stats)) return;
       }
-      else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round) return; M.nextRound(g); }
+      else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round || !readyForNext(g, i, m)) { await this.save(); this.broadcast(); return; } M.nextRound(g); }
       else if (m.t === "siege") { if (m.round !== g.round || !M.toSiege(g)) return; }
       else return;
       if (g.phase === "over" && !g.counted) this.finish(g);
@@ -266,6 +266,7 @@ export class Classroom extends DurableObject {
       if (bothPicked(g)) { reveal(g, s.stats); if (g.phase === "over") this.finish(g); }
     } else if (m.t === "next") {
       if (g.phase !== "result" || m.round !== g.round) return;
+      if (!readyForNext(g, i, m)) { await this.save(); this.broadcast(); return; }
       startRound(g); if (g.phase === "over") this.finish(g);
     } else if (m.t === "siege") {
       if (m.round !== g.round || !toSiege(g)) return;
@@ -540,10 +541,19 @@ export class Classroom extends DurableObject {
       const x = w.deserializeAttachment(); if (!x || !x.sid) continue;
       const st = s.students[x.sid]; if (!st) continue;
       const g = st.gameId && s.games[st.gameId];
-      this.send(w, { t: "state", name: st.name, armyView: army, game: g ? (isMulti(g) ? M.viewMulti(g, g.sids.indexOf(st.sid), { army }) : viewFor(g, g.sids.indexOf(st.sid), { army })) : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid), lobby: this.lobbyFor(st, online) });
+      this.send(w, { t: "state", name: st.name, armyView: army, game: g ? { ...(isMulti(g) ? M.viewMulti(g, g.sids.indexOf(st.sid), { army }) : viewFor(g, g.sids.indexOf(st.sid), { army })), nextReady: nextReady(g) } : null, record: { games: st.games, wins: st.wins }, tour: this.tourInfo(st.sid), lobby: this.lobbyFor(st, online) });
     }
   }
 }
+// Next round: the timer (auto) moves on by itself; a click only counts as "ready", and once every player is ready it moves on early
+function readyForNext(g, i, m) {
+  if (m.auto) return true;
+  if (!g.nextVotes || g.nextVotes.round !== g.round) g.nextVotes = { round: g.round, who: [] };
+  if (!g.nextVotes.who.includes(i)) g.nextVotes.who.push(i);
+  return g.nextVotes.who.length >= g.sids.length;
+}
+// who has clicked Next round this round (shown to the players)
+function nextReady(g) { return g.nextVotes && g.nextVotes.round === g.round ? g.nextVotes.who.slice() : []; }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // split students into games of about the chosen size (Melee games hold 3 or 4), never a game of 1
 function groupUp(list, size) {
