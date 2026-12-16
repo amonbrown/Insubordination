@@ -267,7 +267,25 @@ function battleLine(b, names) {
   return `<div class="bl">${pos(b.i)} ${rank(b.ci)} vs ${pos(b.j)} ${rank(b.cj)}: ${out}${b.hold ? ` · ${nm(b.w === b.i ? b.j : b.i)} +${b.hold} (Naval Blockade)` : ""}</div>`;
 }
 // the round's result. Each player who scored gets their own line, most points first (ties in a random order that
-// stays the same for the round). oneLine: everything on one line, for small spaces like the teacher's game list
+// stays the same for the round), followed by any special rule that gave them points: "+2 MAYA · UPSET".
+// oneLine: everything on one line, for small spaces like the teacher's game list
+const WHY = { upset: "UPSET", underdog: "UNDERDOG", trap: "BOOBY TRAP", codebreak: "CODEBREAK", nightwatch: "NIGHT WATCH", longshot: "LONGSHOT", sunrise: "SUNRISE", counter: "COUNTERSTRIKE" };
+function scoreReasons(g) {
+  const r = g.res, why = g.names.map(() => []);
+  const add = (i, t) => { if (t && !why[i].includes(t)) why[i].push(t); };
+  for (const b of r.battles || []) {
+    if (b.w !== null && b.w !== undefined && b.p > 0) {
+      const card = b.w === b.i ? b.ci : b.cj, normal = (r.mult || 1) === 1;
+      // a special card is named only when its rule changed the points (Crown, Steamroller, Lightning Strike, Fanfare...)
+      add(b.w, WHY[b.k] || (b.k === "battle" && normal && b.p !== 1 && typeof card === "string" && SNAME[card] ? SNAME[card].toUpperCase() : ""));
+    }
+    if (b.thorns && b.li !== undefined) add(b.li, "THORNS");
+    if (b.hold && b.li !== undefined) add(b.li, "NAVAL BLOCKADE");
+  }
+  const round = r.k === "siege" || r.mult === 2 ? "SIEGE" : r.k === "reinforcements" || r.mult === 3 ? "REINFORCEMENTS" : r.k === "truce" ? "TRUCE" : "";
+  if (round) why.forEach((w, i) => { if (r.gains[i]) w.unshift(round); });
+  return why;
+}
 function multiBanner(g, oneLine) {
   const r = g.res; if (!r) return "";
   if (r.k === "sandstorm") return "SANDSTORM!";
@@ -275,11 +293,10 @@ function multiBanner(g, oneLine) {
   if (r.k === "nosiege") return "SIEGE CAN'T FINISH";
   const tie = i => ((g.round || 0) * 7919 + (i + 1) * 104729) % 997; // a fixed shuffle for this round, so tied players don't swap places on every refresh
   const order = r.gains.map((p, i) => [p, i]).filter(x => x[0]).sort((a, b) => b[0] - a[0] || tie(a[1]) - tie(b[1]));
-  const tag = r.k === "siege" ? "SIEGE WON!" : r.k === "reinforcements" ? "REINFORCEMENTS WON!" : (r.battles || []).some(b => b.k === "upset" && b.p) ? "UPSET!" : "";
-  if (oneLine) return (tag ? tag + " " : "") + (order.map(([p, i]) => `+${p} ${esc(g.names[i]).toUpperCase()}`).join(" · ") || "NOBODY SCORES");
-  if (!order.length) return (tag ? tag + " " : "") + "NOBODY SCORES";
-  return (tag ? `<div class="btag">${tag}</div>` : "") +
-    order.map(([p, i]) => `<div class="bline"><span class="bpts">+${p}</span> ${esc(g.names[i]).toUpperCase()}</div>`).join("");
+  if (!order.length) return "NOBODY SCORES";
+  const why = scoreReasons(g), sign = p => (p > 0 ? "+" : "") + p;
+  if (oneLine) return order.map(([p, i]) => `${sign(p)} ${esc(g.names[i]).toUpperCase()}${why[i].length ? " (" + why[i].join(", ") + ")" : ""}`).join(" · ");
+  return order.map(([p, i]) => `<div class="bline"><span class="bpts">${sign(p)}</span> ${esc(g.names[i]).toUpperCase()}${why[i].length ? `<span class="bwhy"> · ${why[i].join(" · ")}</span>` : ""}</div>`).join("");
 }
 // Melee only, once a round is scored: who was the target (lowest card) and who were allies. null = nothing to show
 function meleeRoles(g) {

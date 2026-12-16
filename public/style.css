@@ -131,3 +131,4 @@ html[data-theme="af"] .bhead,html[data-theme="cf"] .bhead{background:rgba(0,0,0,
 .banner .btag{font-size:.8em;opacity:.85;margin-bottom:2px}
 .banner .bline{line-height:1.25}
 .banner .bpts{display:inline-block;min-width:2.2em;text-align:right;margin-right:.3em}
+.banner .bwhy{font-size:.72em;opacity:.85;letter-spacing:.06em}
