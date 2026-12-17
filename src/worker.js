@@ -9,11 +9,12 @@ const winnerAny = g => isMulti(g) ? M.winnerOfMulti(g) : winnerOf(g);
 const endAny = (g, why) => isMulti(g) ? M.endMulti(g, why) : endGame(g, why);
 function cardOf(x) { return typeof x === "string" ? x.slice(0, 12) : x | 0; }
 // a game's settings: which version, and how many players
-function cleanPref(game, size) { return { game: M.normGame(game), size: [2, 3, 4].includes(+size) ? +size : 2 }; }
+const SIZES = [2, 3, 4, 5, 6, 7, 8]; // 5 to 8 players: free-for-all
+function cleanPref(game, size) { return { game: M.normGame(game), size: SIZES.includes(+size) ? +size : 2 }; }
 // keep only the expansions in the allowed list
 function limitGame(game, allowed) { const g = M.normGame(game); return g === "base" ? g : M.normGame(g.split("+").filter(k => allowed.includes(k)).join("+")); }
-function gameDesc(p) { const g = M.normGame(p.game); if (g === "base") return `${p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`;
-  const ks = g.split("+"); return `${ks.length === 1 ? M.EXP_NAMES[ks[0]] : ks.map(k => M.EXP_NAMES[k].replace(" Forces", "")).join(" + ") + " Forces"}, ${p.size} players`; }
+function gameDesc(p) { const g = M.normGame(p.game); if (g === "base") return `${p.size > 4 ? "Free-for-all" : p.size > 2 ? "Melee" : "Base game"}, ${p.size} players`;
+  const ks = g.split("+"); return `${ks.length === 1 ? M.EXP_NAMES[ks[0]] : ks.map(k => M.EXP_NAMES[k].replace(" Forces", "")).join(" + ") + " Forces"}${p.size > 4 ? " Free-for-all" : ""}, ${p.size} players`; }
 
 const CODE_RE = /^[a-z0-9]{4,8}$/;
 const GUEST_ROOM = "guests"; // a reserved room where special guests log in with a username and password
@@ -291,7 +292,7 @@ export class Classroom extends DurableObject {
     if (m.t === "pair") {
       const ids = Array.isArray(m.sids) ? m.sids : [m.a, m.b];
       const list = [...new Set(ids)].map(x => s.students[x]);
-      if (list.length < 2 || list.length > 4 || list.some(x => !x || this.busy(x) || this.tourPlaying(x))) { this.send(ws, { t: "error", msg: "Those students can't start a game right now." }); return; }
+      if (list.length < 2 || list.length > M.MAX_PLAYERS || list.some(x => !x || this.busy(x) || this.tourPlaying(x))) { this.send(ws, { t: "error", msg: "Those students can't start a game right now." }); return; }
       this.startGame(list, s.settings);
     } else if (m.t === "autopair") {
       const online = this.onlineSids();
@@ -314,8 +315,8 @@ export class Classroom extends DurableObject {
     } else if (m.t === "gbots" && this.isGuestRoom()) { // which play-the-computer versions this guest may choose
       const acct = s.accounts[acctKey(m.user)]; if (!acct) return;
       const games = (Array.isArray(m.games) ? m.games : []).filter(x => EXP.includes(x));
-      const sizes = (Array.isArray(m.sizes) ? m.sizes : []).map(Number).filter(x => [2, 3, 4].includes(x));
-      acct.bots = { games: [...new Set(games)], sizes: [...new Set(sizes)] };
+      const sizes = (Array.isArray(m.sizes) ? m.sizes : []).map(Number).filter(x => SIZES.includes(x));
+      acct.bots = { games: [...new Set(games)], sizes: [...new Set(sizes)], v: 2 };
     } else if ((m.t === "gadd" || m.t === "gpw" || m.t === "gdel") && this.isGuestRoom()) {
       const key = acctKey(m.user), name = cleanName(m.user);
       if (!key) { this.send(ws, { t: "error", msg: "Type a username." }); return; }
@@ -555,12 +556,12 @@ function readyForNext(g, i, m) {
 // who has clicked Next round this round (shown to the players)
 function nextReady(g) { return g.nextVotes && g.nextVotes.round === g.round ? g.nextVotes.who.slice() : []; }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-// split students into games of about the chosen size (Melee games hold 3 or 4), never a game of 1
+// split students into games of about the chosen size (Melee games hold 3 or 4, free-for-all games 5 to 8), never a game of 1
 function groupUp(list, size) {
   const n = list.length; if (n < 2) return [];
   if (size === 2) { const out = []; for (let k = 0; k + 1 < n; k += 2) out.push(list.slice(k, k + 2)); return out; }
   let k = Math.max(1, Math.round(n / size));
-  while (Math.ceil(n / k) > 4) k++;
+  while (Math.ceil(n / k) > (size > 4 ? M.MAX_PLAYERS : 4)) k++;
   const out = Array.from({ length: k }, () => []);
   list.forEach((x, i) => out[i % k].push(x));
   return out.filter(g => g.length >= 2);
@@ -580,8 +581,11 @@ function tourRounds(n, size) {
   return 1 + Math.max(...sizes.map(k => tourRounds(k, size)));
 }
 // points to win: the chosen 2-player target, a little higher for 3 or 4 players (10 -> 12 and 14, like Melee)
-function scaleTarget(t, n) { return n <= 2 ? t : Math.round(t * (n === 3 ? 1.2 : 1.4)); }
+function scaleTarget(t, n) { return n <= 2 ? t : Math.round(t * (M.TARGET[n] || 10) / 10); } // 10 -> 12, 14, 26, 32, 38, 44 for 3 to 8 players
 
 // play-the-computer versions a special guest may choose (every version and size until the teacher changes it)
 // games: the expansions this guest may include (online and against the computer). sizes: player counts for playing the computer (none = off)
-function botsOf(acct) { const b = acct && acct.bots; return b ? { games: b.games.filter(k => EXP.includes(k)), sizes: b.sizes.slice() } : { games: EXP.slice(), sizes: [2, 3, 4] }; }
+// (settings saved before 5-8 player games existed get 5-8 too, if the guest could play the computer at all)
+function botsOf(acct) { const b = acct && acct.bots; if (!b) return { games: EXP.slice(), sizes: SIZES.slice() };
+  const sizes = b.sizes.filter(x => SIZES.includes(x)); if (!b.v && sizes.length) sizes.push(5, 6, 7, 8);
+  return { games: b.games.filter(k => EXP.includes(k)), sizes: [...new Set(sizes)] }; }

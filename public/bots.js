@@ -1,10 +1,10 @@
 // Play the computer in any version: Base, Melee, or any mix of the four expansions, 2 to 4 players.
-// Uses the same rules engine as class games (multi.js). You are seat 0; the computer players are seats 1-3.
+// Uses the same rules engine as class games (multi.js). You are seat 0; the computer players are the other seats. 5 to 8 players is a free-for-all.
 import * as M from "./multi.js";
 
 const P = new URLSearchParams(location.search);
 const GAME = M.normGame(P.get("game")); // each edition stands alone: "ef" is Elite Forces only
-const NP = [2, 3, 4].includes(+P.get("size")) ? +P.get("size") : 2;
+const NP = [2, 3, 4, 5, 6, 7, 8].includes(+P.get("size")) ? +P.get("size") : 2;
 const ARMY_OK = P.get("army") === "1"; // "View my army": always for special guests, the teacher's toggle for a class
 let armyOpen = false;
 const app = document.getElementById("app");
@@ -16,7 +16,7 @@ const VAL = c => typeof c === "number" ? c : ({ FLAG: 8, PHANTOM: 9, STEAM: 9, K
 
 function newGame() {
   clearTimeout(timer); clearTimeout(autoNext);
-  const names = ["You", ...["Computer 1", "Computer 2", "Computer 3"].slice(0, NP - 1)];
+  const names = ["You", ...Array.from({ length: NP - 1 }, (_, i) => "Computer " + (i + 1))];
   g = M.createMulti("practice", names.map((_, i) => "p" + i), names, { game: GAME });
   render();
 }
@@ -148,7 +148,7 @@ function render() {
     ${multiBoardHTML(view, { me })}
     <div class="mcenter">${mid}${actHTML}</div>
     <div class="myarea"><div class="lbl" style="margin-top:0">YOUR HAND</div><div class="hand">${g.hands[0].map(c => cardImg(cardSrc(0, c), canPickNow ? "pick" : "", canPickNow ? `data-c="${c}" title="Play the ${esc(rank(c))}"` : `title="${esc(rank(c))}"`)).join("") || '<i class="muted">empty</i>'}</div>
-      ${sp.map(c => `<div class="sphelp">★ <b>${esc(rank(c))}:</b> ${esc(STEXT[c])}</div>`).join("")}${intel}
+      ${sp.map(c => spHelp(c, view.ffa)).join("")}${intel}
       ${ARMY_OK ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}</div></section>
     <aside class="panel"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, g.names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
   app.querySelectorAll(".card.pick[data-c]").forEach(e => e.onclick = () => pick(/^\d+$/.test(e.dataset.c) ? +e.dataset.c : e.dataset.c));

@@ -152,6 +152,33 @@ const STEXT = {
   BRAVERY: "Plays as a Lieutenant. It can upset High Command.",
   PROMOTION: "Plays as a Sergeant. If it loses, your next card is promoted to the next High Command rank.",
 };
+// how a special card plays in a free-for-all (5 to 8 players) when its printed rule talks about the target, the leader or "who it beat".
+// The printed cards don't change: this note shows next to the card.
+const FFA_LEADER = "Free-for-all: \"the leader\" is the player in first place (not you). Tied? You pick.";
+const FFA_BEAT = "Free-for-all: \"they\" means one player: the one with the highest-ranked card it beat.";
+const FFA_WIN = "Free-for-all: \"the winner\" means one player: the one with the highest-ranked card that beat it.";
+const FFA_NOTE = {
+  SAND: "Free-for-all: only your own card's battles are called off. Nobody scores against it, and it scores nothing.",
+  TRUCE: "Free-for-all: your card sits the round out (no battles) and you score 2.",
+  SCORCHED: "Free-for-all: nobody scores in battles against this card. Then you shuffle your hand into your deck and draw 4.",
+  HOLD: "Free-for-all: every player who beats it scores 0, but you don't score points for its losses.",
+  THORNS: "Free-for-all: if it loses any battles, you score 1 (once, not once per battle).",
+  MIRAGE: "Free-for-all: it copies the highest card played. If it wins, +1 once. No siege.",
+  LANDSLIDE: FFA_BEAT, SUNBURST: FFA_BEAT, REVEILLE: FFA_BEAT,
+  UPLINK: "Free-for-all: the player with the highest-ranked card it beat shows you their hand.",
+  SHATTER: FFA_WIN, BACKDRAFT: FFA_WIN,
+  COUNCIL: "Free-for-all: there's no target, so it plays the 2-player way: it counts as a General against an Officer.",
+  FLANK: "Free-for-all: there's no target to go around, so it battles every player like any other card.",
+  TRAP: "Free-for-all: there's no target. It battles every player: it beats Officers and High Command for 2 and loses to the rest.",
+  CODEBREAK: "Free-for-all: there's no target. Your call counts in every battle, and each right call wins 1.",
+  NIGHTWATCH: "Free-for-all: there's no target. It battles every player, and each win scores 1.",
+  SWITCH: "Free-for-all: you may switch to any other player's rank. Cards that match it are a standoff.",
+  SCOUT: FFA_LEADER, FLARE: FFA_LEADER, INTERCEPT: FFA_LEADER, OUTRIDER: FFA_LEADER, ORBITSCAN: FFA_LEADER, LIFELINE: FFA_LEADER, VETERAN: FFA_LEADER,
+};
+// a special card's rule as text, with its free-for-all note when the game is a free-for-all
+function spText(c, ffa) { return STEXT[c] + (ffa && FFA_NOTE[c] ? " ⚔ " + FFA_NOTE[c] : ""); }
+// the same, as HTML for the help line under a hand
+function spHelp(c, ffa) { return `<div class="sphelp">★ <b>${esc(rank(c))}:</b> ${esc(STEXT[c])}${ffa && FFA_NOTE[c] ? `<div class="ffanote">⚔ ${esc(FFA_NOTE[c])}</div>` : ""}</div>`; }
 let ARMY = ["cobalt", "jade"];
 function useArmies(a) { const d = ["cobalt", "jade", "amber", "onyx"]; ARMY = (a || []).map((x, i) => x || d[i]); if (ARMY.length < 2) ARMY = ["cobalt", "jade"]; }
 function armyOf(i) { return typeof i === "string" ? i : ARMY[i] || "cobalt"; }
@@ -212,9 +239,9 @@ function wsURL(role, code) { return `${location.protocol === "https:" ? "wss" : 
 const EXPS = [["sf", "Special Forces", "8 armies, gold specials"], ["ef", "Elite Forces", "8 armies, silver specials"], ["af", "Allied Forces", "8 armies, camo specials"], ["cf", "Covert Forces", "8 armies, digital camo specials"]];
 function normGame(game) { if (game === "all") return "sf+ef+af+cf"; const ks = String(game || "").split("+"); const out = EXPS.map(e => e[0]).filter(k => ks.includes(k)); return out.length ? out.join("+") : "base"; }
 function gameName(game, n) {
-  const g = normGame(game); if (g === "base") return n > 2 ? "Melee" : "Base game";
+  const g = normGame(game); if (g === "base") return n > 4 ? "Free-for-all" : n > 2 ? "Melee" : "Base game";
   const ks = g.split("+"), nm = k => EXPS.find(e => e[0] === k)[1];
-  return ks.length === 1 ? nm(ks[0]) : ks.map(k => nm(k).replace(" Forces", "")).join(" + ") + " Forces";
+  return (ks.length === 1 ? nm(ks[0]) : ks.map(k => nm(k).replace(" Forces", "")).join(" + ") + " Forces") + (n > 4 ? " Free-for-all" : "");
 }
 function gameLabel(g) { return `${gameName(g.game || (g.sf ? "sf" : "base"), g.n)} · ${g.n} players`; }
 // what a player is doing while the table waits on them
@@ -300,12 +327,13 @@ function multiBanner(g, oneLine) {
 }
 // Melee only, once a round is scored: who was the target (lowest card) and who were allies. null = nothing to show
 function meleeRoles(g) {
-  if (!g || g.n < 3 || !g.res || !["result", "repair", "over"].includes(g.phase)) return null;
+  if (!g || g.n < 3 || g.ffa || !g.res || !["result", "repair", "over"].includes(g.phase)) return null;
   const b = g.res.battles || []; if (!b.length) return null;
   return { target: b.length > 1 ? targetOf(g.res) : -1 };
 }
 // a plain-words line for the middle of the table: "Jordan is the target. Your allies: Maya, Ava"
 function rolesLine(g, me) {
+  if (g && g.ffa && g.res && ["result", "repair", "over"].includes(g.phase)) return `<div class="roleline open">⚔ <b>Free-for-all:</b> every card battled every other card.</div>`;
   const R = meleeRoles(g); if (!R) return "";
   const nm = i => `<b style="color:${acol(i)}">${i === me ? "You" : esc(g.names[i])}</b>`;
   if (R.target < 0) return `<div class="roleline open">⚔ <b>No alliance this round.</b> Two or more players tied for the lowest card, so every card battled every other card.</div>`;
@@ -316,7 +344,14 @@ function rolesLine(g, me) {
 }
 function multiDetail(g) {
   const r = g.res; if (!r) return "";
-  return `${(r.notes || []).map(x => `<div class="note">★ ${esc(x)}</div>`).join("")}${(r.battles || []).map(b => battleLine(b, g.names)).join("")}`;
+  const notes = (r.notes || []).map(x => `<div class="note">★ ${esc(x)}</div>`).join(""), bs = r.battles || [];
+  // free-for-all: a player sees their own battles, and the rest fold away (8 players fight 28 battles a round)
+  if (g.ffa && g.me >= 0 && bs.length > 8) {
+    const mine = bs.filter(b => b.i === g.me || b.j === g.me), rest = bs.filter(b => b.i !== g.me && b.j !== g.me);
+    return `${notes}<div class="bhead2">YOUR BATTLES</div>${mine.map(b => battleLine(b, g.names)).join("") || '<div class="bl muted">Your card sat this round out.</div>'}
+      <details class="allb"><summary>See all ${bs.length} battles</summary>${rest.map(b => battleLine(b, g.names)).join("")}</details>`;
+  }
+  return `${notes}${bs.map(b => battleLine(b, g.names)).join("")}`;
 }
 function multiLogHTML(log, names) {
   return (log || []).map(e => {
@@ -345,7 +380,7 @@ function armyPickHTML(g, me) {
     const I = ARMYINFO[a], by = who(a), free = !by && me >= 0 && !mine;
     return `<button class="atile ${by ? "taken" : ""} ${by && k_is(g, a, me) ? "mine" : ""}" ${free ? `data-army="${a}"` : "disabled"} style="--ac:${I.color}">
       <img src="/cards/back_${a}.jpg" alt=""><div class="an">${I.name.toUpperCase()}</div><div class="au">${I.unit}</div>
-      ${sf ? `<div class="asp">${SPECIALS[a].map(x => `<span title="${esc(STEXT[x])}">★ ${SNAME[x]}</span>`).join("")}</div><div class="ast">${I.style}</div>` : ""}
+      ${sf ? `<div class="asp">${SPECIALS[a].map(x => `<span title="${esc(spText(x, g.ffa))}">★ ${SNAME[x]}</span>`).join("")}</div><div class="ast">${I.style}</div>` : ""}
       ${by ? `<div class="aby">${k_is(g, a, me) ? "YOUR ARMY" : "Taken by " + esc(by)}</div>` : free ? `<div class="aby go2">Choose</div>` : ""}</button>`;
   }).join("");
   const waiting = g.names.filter((_, i) => !g.armies[i]);

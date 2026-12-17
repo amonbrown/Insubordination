@@ -54,6 +54,10 @@ b.c{color:var(--cob)} b.j{color:var(--jade)}
 .mboard{padding:16px}
 .seats{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .seats.n3{grid-template-columns:repeat(3,minmax(0,1fr))} .seats.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.seats.n5,.seats.n6{grid-template-columns:repeat(3,minmax(0,1fr))} .seats.n7,.seats.n8{grid-template-columns:repeat(4,minmax(0,1fr))} /* free-for-all: 2 rows */
+.seats.n5 .card.mid,.seats.n6 .card.mid,.seats.n7 .card.mid,.seats.n8 .card.mid{width:84px;height:118px}
+.seats.n7 .seat,.seats.n8 .seat{padding:8px 9px} .seats.n7 .snm,.seats.n8 .snm{font-size:19px}
+.ffanote{margin-top:3px;padding:4px 8px;background:#f6efd6;border-left:3px solid #C9A227;border-radius:4px;font-size:12.5px}
 .seat{background:#fff;border:1.5px solid var(--line);border-top:6px solid var(--ac);border-radius:10px;padding:10px 12px;min-width:0}
 .seat.me{box-shadow:0 0 0 2px var(--ac) inset}
 .seat .sh{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -79,8 +83,8 @@ b.c{color:var(--cob)} b.j{color:var(--jade)}
 .actbox{margin:10px auto 0;padding:12px 14px;border:2px solid #c9a227;border-radius:10px;background:#fbf6e3;max-width:760px}
 .actbox .hand{justify-content:center}
 .sphelp{font-size:12.5px;color:#7a5c0c;margin-top:6px}
-@media (max-width:900px){.seats.n3,.seats.n4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:520px){.seats,.seats.n3,.seats.n4{grid-template-columns:1fr}}
+@media (max-width:900px){.seats.n3,.seats.n4,.seats.n5,.seats.n6,.seats.n7,.seats.n8{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.seats,.seats.n3,.seats.n4{grid-template-columns:1fr} .seats.n5,.seats.n6,.seats.n7,.seats.n8{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* guests: version choice */
 .vchoice{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:6px 0}
 .vchoice button{border:2px solid var(--olv);background:#fff;color:var(--olv);border-radius:10px;padding:10px 16px;font-size:16px;font-weight:700;cursor:pointer}
@@ -132,3 +136,7 @@ html[data-theme="af"] .bhead,html[data-theme="cf"] .bhead{background:rgba(0,0,0,
 .banner .bline{line-height:1.25}
 .banner .bpts{display:inline-block;min-width:2.2em;text-align:right;margin-right:.3em}
 .banner .bwhy{font-size:.72em;opacity:.85;letter-spacing:.06em}
+
+/* free-for-all battle list: your battles, the rest folded */
+.bhead2{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.18em;color:var(--dim);margin:8px 0 2px}
+.allb{margin-top:6px} .allb summary{cursor:pointer;color:var(--olv);font-weight:700;font-size:14px;padding:4px 0}

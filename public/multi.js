@@ -50,7 +50,8 @@ export const SNAME = { FLAG: "Flagship", HOLD: "Naval Blockade", VINES: "Vines",
   NIGHTWATCH: "Night Watch", SENTRY: "Sentry Post", SHATTER: "Shatter", CUTTHROAT: "Cutthroat", BATTLEPLAN: "Battle Plan", COUNCIL: "Overrule", BRAVERY: "Bravery", PROMOTION: "Promotion" };
 const N = { 1: "Saboteur", 2: "Spy", 3: "Sniper", 4: "Corporal", 5: "Sergeant", 6: "Lieutenant", 7: "Captain", 8: "Colonel", 9: "General", 10: "Marshal", 11: "Commander" };
 export const cname = c => typeof c === "string" ? SNAME[c] || c : N[c] || "?";
-export const TARGET = { 2: 10, 3: 12, 4: 14 };
+export const TARGET = { 2: 10, 3: 12, 4: 14, 5: 26, 6: 32, 7: 38, 8: 44 };
+export const MAX_PLAYERS = 8; // 5 to 8 players: free-for-all (no target), every card battles every other card
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const listed = c => typeof c === "string" ? SR[c] : c;
@@ -59,9 +60,10 @@ const listed = c => typeof c === "string" ? SR[c] : c;
 export function createMulti(id, sids, names, opts = {}) {
   const n = sids.length;
   const game = normGame(opts.game || (opts.sf ? "sf" : "base"));
-  const g = { kind: "multi", id, sids, names, n, game, sf: game !== "base", target: opts.ffa ? 99999 : opts.target || TARGET[n] || 10,
-    ffa: !!opts.ffa, maxRounds: opts.ffa ? opts.rounds || 12 : 0, // Battle Royale: no target, every card battles every other card, a set number of rounds
-    pool: poolOf(game), armies: Array(n).fill(null),
+  const ffa = !!opts.ffa || n >= 5; // free-for-all: no target, every card battles every other card
+  const g = { kind: "multi", id, sids, names, n, game, sf: game !== "base", target: opts.rounds ? 99999 : opts.target || TARGET[n] || 10,
+    ffa, flat: !!opts.flat, maxRounds: opts.rounds || 0, // flat: upsets and underdog wins score 1. maxRounds: end after this many rounds instead of at a points goal
+    pool: game === "base" && n > 4 ? SF_ARMIES.slice() : poolOf(game), armies: Array(n).fill(null), // the Base game has 4 armies, so 5-8 players use the 8 Special Forces armies, without special cards
     decks: [], hands: [], disc: [], score: Array(n).fill(0), round: 0, phase: "army",
     fx: Array.from({ length: n }, () => ({ extra: 0, bonus: 0, wing: false, repair: false })), intel: Array(n).fill(null), scan: Array(n).fill(null),
     t: null, log: [], final: null, startedAt: Date.now(), endedAt: null };
@@ -187,7 +189,7 @@ function compare(a, b, melee) {
 // score every battle for a table of fighters (fs[i] = list of fighters). Returns {gains, battles, won, siege}
 function score(g, fs, mult) {
   const n = g.n, melee = n > 2, gains = Array(n).fill(0), battles = [], won = new Set();
-  FLAT = !!g.ffa;
+  FLAT = !!g.flat;
   const lead = fs.map(l => Math.max(...l.map(f => f.tgt !== undefined ? f.tgt : f.rank)));
   let pairs = [];
   if (n === 2) pairs = [[0, 1]];
@@ -308,7 +310,7 @@ function spyCands(g, i) { // every opponent tied for the most points
 }
 function spyLook(g, i, why, who) { // show the leader's hand now, or ask which tied leader to look at (between rounds)
   const c = spyCands(g, i);
-  if (g.ffa && c.length > 1) c.splice(0, c.length, c[Math.floor(Math.random() * c.length)]); // Battle Royale: a tie for first is picked at random
+  if (g.ffa && g.n > MAX_PLAYERS && c.length > 1) c.splice(0, c.length, c[Math.floor(Math.random() * c.length)]); // Battle Royale: a tie for first is picked at random
   if (c.length === 1) { const j = c[0]; g.intel[i] = { from: j, cards: g.hands[j].slice(), why }; g.t.notes.push(`${g.names[i]}'s ${who} sees ${g.names[j]}'s hand.`); }
   else { g.fx[i].peek = { opts: c, why }; g.t.notes.push(`${g.names[i]}'s ${who}: ${c.map(j => g.names[j]).join(" and ")} are tied for the lead, so ${g.names[i]} picks whose hand to see.`); }
 }
@@ -658,7 +660,7 @@ export function viewMulti(g, i, opts = {}) {
 }
 export function teacherMulti(g) {
   const t = g.t || freshTable(g.n);
-  return { multi: true, id: g.id, sids: g.sids, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
+  return { multi: true, ffa: !!g.ffa, id: g.id, sids: g.sids, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.disc.map(d => d.length), hands: g.hands, level: t.level, need: t.need, plays: t.plays, picked: t.plays.map((p, k) => !!p && p.length >= t.need[k]),
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 8), acting: t.act ? Object.keys(t.act).map(Number) : [], actKinds: t.act ? Object.fromEntries(Object.entries(t.act).map(([k, v]) => [k, v.kind])) : {}, called: t.called || null,
     startedAt: g.startedAt, endedAt: g.endedAt };

@@ -83,6 +83,10 @@ aside h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;fo
 .gbtns button.big{grid-column:1/-1;background:var(--olv);color:var(--paper);font-size:26px;padding:26px}
 .gbtns button:hover{filter:brightness(1.05)}
 .gbtns small{display:block;font-size:14px;font-weight:400;margin-top:4px;opacity:.85}
+.ffarow{grid-column:1/-1;display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.ffarow label{display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:14px;font-weight:700;color:var(--olv);text-align:left}
+.ffarow select{font-size:16px;padding:10px;border:2px solid var(--olv);border-radius:10px;background:#fff;color:var(--olv);font-weight:600}
+.ffarow button{flex:1;min-width:260px}
 .who-here{font-size:15px;color:var(--dim);margin-top:10px}
 .howto{font-size:18px;line-height:1.55}
 .howto ol{padding-left:24px} .howto li{margin:6px 0}
@@ -170,6 +174,7 @@ function guestMenu() {
       ${L.queued ? `<button class="big" id="gCancel">Looking for ${L.pref && L.pref.size > 2 ? L.pref.size - 1 + " other players" : "an opponent"}<span class="dots"></span><small>${L.pref ? esc(prefLabel(L.pref)) + " · " : ""}Click to stop looking</small></button>`
                  : `<button class="big" id="gPlay">▶ Play: ${esc(prefLabel(gpref))}<small>We'll match you with ${gpref.size === 2 ? "another guest" : (gpref.size - 1) + " other guests"} who picked the same game</small></button>`}
       ${botBtn(L)}
+      ${ffaBtn(L)}
       <button id="gHow">How to play<small>The rules, step by step</small></button>
       <button id="gWho">Who beats who<small>Which card wins</small></button>
       <button id="gArmy" style="grid-column:1/-1">View my army<small>Every card in your deck</small></button>
@@ -179,6 +184,8 @@ function guestMenu() {
   gpref.game = normGame(myExps().join("+"));
   on("gPlay", () => send({ t: "queue", game: gpref.game, size: gpref.size })); on("gCancel", () => send({ t: "unqueue" }));
   on("gBots", () => openPractice(gpref.game, gpref.size));
+  on("gFfa", () => openPractice(gpref.game, gpref.ffa || 8));
+  const fs = document.getElementById("gFfaN"); if (fs) { fs.onclick = e => e.stopPropagation(); fs.onchange = () => { gpref.ffa = +fs.value; store("insub-gpref", JSON.stringify(gpref)); render(); }; }
   app.querySelectorAll("[data-vg]").forEach(b => b.onclick = () => { const k = b.dataset.vg, cur = myExps(); gpref.game = normGame((cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k)).join("+")); store("insub-gpref", JSON.stringify(gpref)); render(); });
   app.querySelectorAll("[data-vs]").forEach(b => b.onclick = () => { gpref.size = +b.dataset.vs; store("insub-gpref", JSON.stringify(gpref)); render(); });
   on("gHow", () => { howOpen = true; render(); }); on("gWho", () => { rulesOpen = true; render(); });
@@ -187,11 +194,19 @@ function guestMenu() {
 }
 // special guests can play the computer in the versions and player counts the teacher allows
 function botBtn(L) {
-  const B = L.bots || { games: [], sizes: [] };
-  if (!B.sizes.length) return "";
-  if (B.sizes.includes(gpref.size))
+  const B = L.bots || { games: [], sizes: [] }, small = B.sizes.filter(k => k <= 4);
+  if (!small.length) return "";
+  if (small.includes(gpref.size))
     return `<button id="gBots" style="grid-column:1/-1">🤖 Play the computer: ${esc(prefLabel(gpref))}<small>Practice right now, no waiting</small></button>`;
-  return `<button disabled style="grid-column:1/-1;opacity:.6">🤖 Play the computer<small>Available for ${B.sizes.join(", ")} players</small></button>`;
+  return `<button disabled style="grid-column:1/-1;opacity:.6">🤖 Play the computer<small>Available for ${small.join(", ")} players</small></button>`;
+}
+// free-for-all against the computer: 5 to 8 players, picked from a drop-down menu
+function ffaBtn(L) {
+  const B = L.bots || { games: [], sizes: [] }, ok = [5, 6, 7, 8].filter(k => B.sizes.includes(k));
+  if (!ok.length) return "";
+  const n = ok.includes(gpref.ffa) ? gpref.ffa : ok[ok.length - 1]; gpref.ffa = n;
+  return `<div class="ffarow"><label>Players <select id="gFfaN">${ok.map(k => `<option value="${k}" ${k === n ? "selected" : ""}>${k} players (you + ${k - 1} computers)</option>`).join("")}</select></label>
+    <button id="gFfa">🤖 Play the computer: free-for-all, ${n} players<small>${esc(gameName(gpref.game, n))} · every card battles every other card · first to ${({ 5: 26, 6: 32, 7: 38, 8: 44 })[n]}</small></button></div>`;
 }
 // the expansions the teacher allows this guest, and the ones they picked (only allowed ones count)
 function allowedExps(L) { const ok = (L && L.bots && L.bots.games) || []; return EXPS.filter(e => ok.includes(e[0])); }
@@ -450,7 +465,7 @@ function renderMulti(g, extra) {
     ${multiBoardHTML(view, { me })}
     <div class="mcenter">${mid}${act}</div>
     <div class="myarea"><div class="lbl" style="margin-top:0">YOUR HAND</div><div class="hand">${hand.map(c => cardImg(cardSrc(me, c), canPick ? "pick" : "", canPick ? `data-c="${c}" title="Play the ${esc(rank(c))}"` : `title="${esc(rank(c))}"`)).join("") || '<i class="muted">empty</i>'}</div>
-      ${sp.map(c => `<div class="sphelp">★ <b>${esc(rank(c))}:</b> ${esc(STEXT[c])}</div>`).join("")}${intel}
+      ${sp.map(c => spHelp(c, g.ffa)).join("")}${intel}
       ${g.army ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}</div></section>
     <aside class="panel"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, g.names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
   if (!g.army) armyOpen = false;
@@ -561,11 +576,11 @@ function rulesHTML(me) {
         <h3 style="margin-top:12px">CHECK A MATCHUP</h3>
         <div class="check"><select id="chkA" aria-label="First card">${opts(chk[0])}</select><span>vs</span><select id="chkB" aria-label="Second card">${opts(chk[1])}</select></div>
         <div class="verdict" id="verdict">${verdict(chk[0], chk[1])}</div></div>
-    </div>${state && state.sf ? `<div class="rbox" style="margin-top:14px"><h3>SPECIAL CARDS IN THIS GAME</h3><ul>${state.armies.filter(Boolean).map(a => SPECIALS[a].map(x => `<li><b style="color:${ARMYINFO[a].color}">${SNAME[x]}</b> (${ARMYINFO[a].name}): ${esc(STEXT[x])}</li>`).join("")).join("")}</ul></div>` : ""}</div></div>`;
+    </div>${state && state.sf ? `<div class="rbox" style="margin-top:14px"><h3>SPECIAL CARDS IN THIS GAME</h3><ul>${state.armies.filter(Boolean).map(a => SPECIALS[a].map(x => `<li><b style="color:${ARMYINFO[a].color}">${SNAME[x]}</b> (${ARMYINFO[a].name}): ${esc(spText(x, state.ffa))}</li>`).join("")).join("")}</ul></div>` : ""}</div></div>`;
 }
 
 try { guest = JSON.parse(sessionStorage.getItem("insub-guest") || "null"); } catch (e) { guest = null; }
-try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && typeof p.game === "string" && [2, 3, 4].includes(p.size)) gpref = { game: normGame(p.game), size: p.size }; } catch (e) {}
+try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && typeof p.game === "string" && [2, 3, 4].includes(p.size)) gpref = { game: normGame(p.game), size: p.size, ffa: [5, 6, 7, 8].includes(p.ffa) ? p.ffa : 8 }; } catch (e) {}
 if (guest) { code = "guests"; myName = guest.user; connect(); render(); }
 else {
   code = load("insub-code"); myName = load("insub-name");
