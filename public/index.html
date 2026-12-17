@@ -170,7 +170,6 @@ function guestMenu() {
       ${L.queued ? `<button class="big" id="gCancel">Looking for ${L.pref && L.pref.size > 2 ? L.pref.size - 1 + " other players" : "an opponent"}<span class="dots"></span><small>${L.pref ? esc(prefLabel(L.pref)) + " · " : ""}Click to stop looking</small></button>`
                  : `<button class="big" id="gPlay">▶ Play: ${esc(prefLabel(gpref))}<small>We'll match you with ${gpref.size === 2 ? "another guest" : (gpref.size - 1) + " other guests"} who picked the same game</small></button>`}
       ${botBtn(L)}
-      ${royaleBtn(L)}
       <button id="gHow">How to play<small>The rules, step by step</small></button>
       <button id="gWho">Who beats who<small>Which card wins</small></button>
       <button id="gArmy" style="grid-column:1/-1">View my army<small>Every card in your deck</small></button>
@@ -180,7 +179,6 @@ function guestMenu() {
   gpref.game = normGame(myExps().join("+"));
   on("gPlay", () => send({ t: "queue", game: gpref.game, size: gpref.size })); on("gCancel", () => send({ t: "unqueue" }));
   on("gBots", () => openPractice(gpref.game, gpref.size));
-  on("gRoyale", openRoyale);
   app.querySelectorAll("[data-vg]").forEach(b => b.onclick = () => { const k = b.dataset.vg, cur = myExps(); gpref.game = normGame((cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k)).join("+")); store("insub-gpref", JSON.stringify(gpref)); render(); });
   app.querySelectorAll("[data-vs]").forEach(b => b.onclick = () => { gpref.size = +b.dataset.vs; store("insub-gpref", JSON.stringify(gpref)); render(); });
   on("gHow", () => { howOpen = true; render(); }); on("gWho", () => { rulesOpen = true; render(); });
@@ -194,13 +192,6 @@ function botBtn(L) {
   if (B.sizes.includes(gpref.size))
     return `<button id="gBots" style="grid-column:1/-1">🤖 Play the computer: ${esc(prefLabel(gpref))}<small>Practice right now, no waiting</small></button>`;
   return `<button disabled style="grid-column:1/-1;opacity:.6">🤖 Play the computer<small>Available for ${B.sizes.join(", ")} players</small></button>`;
-}
-// Battle Royale: you against 31 computer armies from all four Forces editions. Needs computer play and all four editions turned on for guests
-function royaleBtn(L) {
-  const B = L.bots || { games: [], sizes: [] };
-  if (!B.sizes.length) return "";
-  if (allowedExps(L).length === 4) return `<button id="gRoyale" style="grid-column:1/-1">⚔ Battle Royale: you vs 31 computer armies<small>All 32 Forces armies · everyone battles everyone · 12 rounds, most points wins</small></button>`;
-  return `<button disabled style="grid-column:1/-1;opacity:.6">⚔ Battle Royale<small>Needs all four Forces editions turned on</small></button>`;
 }
 // the expansions the teacher allows this guest, and the ones they picked (only allowed ones count)
 function allowedExps(L) { const ok = (L && L.bots && L.bots.games) || []; return EXPS.filter(e => ok.includes(e[0])); }
@@ -333,14 +324,6 @@ function openPractice(game, size) {
   const ov = document.createElement("div"); ov.id = "practiceOv"; ov.className = "pov";
   ov.innerHTML = `<div class="pbar"><b>PLAY THE COMPUTER · ${esc(gameName(game, size)).toUpperCase()} · ${size} PLAYERS</b><span id="pmsg">${guest ? "" : "You'll get a 10-second warning when your next game is ready."}</span><span style="flex:1"></span><button class="btn" id="pClose">Close</button></div>
     <iframe src="/bots.html?embed=1&game=${encodeURIComponent(game)}&size=${size}${guest || armyOK ? "&army=1" : ""}" title="Play the computer"></iframe>`;
-  document.body.appendChild(ov);
-  document.getElementById("pClose").onclick = closePractice;
-}
-function openRoyale() {
-  if (practiceOpen) return; practiceOpen = true;
-  const ov = document.createElement("div"); ov.id = "practiceOv"; ov.className = "pov";
-  ov.innerHTML = `<div class="pbar"><b>BATTLE ROYALE · YOU VS 31 COMPUTER ARMIES · 12 ROUNDS</b><span style="flex:1"></span><button class="btn" id="pClose">Close</button></div>
-    <iframe src="/battle.html?embed=1" title="Battle Royale"></iframe>`;
   document.body.appendChild(ov);
   document.getElementById("pClose").onclick = closePractice;
 }
