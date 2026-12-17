@@ -2,9 +2,13 @@
 import { DurableObject } from "cloudflare:workers";
 import { createGame, startRound, pickCard, bothPicked, reveal, toSiege, endGame, winnerOf, viewFor, teacherView, emptyStats } from "./rules.js";
 import * as M from "./multi.js";
+import * as AI from "./ai.js";
 
 const EXP = M.EXP_KEYS; // expansions: sf Special Forces · ef Elite Forces · af Allied Forces · cf Covert Forces. A game is "base" or any mix, like "sf+cf"
 const isMulti = g => g && g.kind === "multi";
+// computer fill: computer players take empty seats in a class game. Their seat ids start with "cpu:" and they belong to no student
+const isCpu = sid => typeof sid === "string" && sid.startsWith("cpu:");
+function runBots(g, stats) { if (isMulti(g) && g.phase !== "over" && g.sids.some(isCpu)) AI.botsAct(g, i => isCpu(g.sids[i]), stats); }
 const winnerAny = g => isMulti(g) ? M.winnerOfMulti(g) : winnerOf(g);
 const endAny = (g, why) => isMulti(g) ? M.endMulti(g, why) : endGame(g, why);
 function cardOf(x) { return typeof x === "string" ? x.slice(0, 12) : x | 0; }
@@ -233,6 +237,7 @@ export class Classroom extends DurableObject {
       if (isMulti(g)) {
         const err = M.claimArmy(g, i, army); if (err) { this.send(ws, { t: "error", msg: err }); this.broadcast(); return; }
         if (M.allChosen(g)) M.beginMulti(g);
+        runBots(g, s.stats);
       } else {
         if (g.phase !== "army" || g.armies[i] || !(g.pool || []).includes(army)) { this.broadcast(); return; }
         if (g.armies.includes(army)) { this.send(ws, { t: "error", msg: `${g.names[1 - i]} already took that army. Pick a different one.` }); this.broadcast(); return; }
@@ -258,6 +263,7 @@ export class Classroom extends DurableObject {
       else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round || !readyForNext(g, i, m)) { await this.save(); this.broadcast(); return; } M.nextRound(g); }
       else if (m.t === "siege") { if (m.round !== g.round || !M.toSiege(g)) return; }
       else return;
+      runBots(g, s.stats);
       if (g.phase === "over" && !g.counted) this.finish(g);
       await this.save(); this.broadcast(); return;
     }
@@ -292,12 +298,13 @@ export class Classroom extends DurableObject {
     if (m.t === "pair") {
       const ids = Array.isArray(m.sids) ? m.sids : [m.a, m.b];
       const list = [...new Set(ids)].map(x => s.students[x]);
-      if (list.length < 2 || list.length > M.MAX_PLAYERS || list.some(x => !x || this.busy(x) || this.tourPlaying(x))) { this.send(ws, { t: "error", msg: "Those students can't start a game right now." }); return; }
+      const fill = this.fillTo(list.length);
+      if (list.length < (fill ? 1 : 2) || list.length > M.MAX_PLAYERS || list.some(x => !x || this.busy(x) || this.tourPlaying(x))) { this.send(ws, { t: "error", msg: "Those students can't start a game right now." }); return; }
       this.startGame(list, s.settings);
     } else if (m.t === "autopair") {
       const online = this.onlineSids();
       const free = shuffle(Object.values(s.students).filter(x => online.has(x.sid) && !this.busy(x) && !this.tourPlaying(x)));
-      for (const grp of groupUp(free, s.settings.size || 2)) this.startGame(grp, s.settings);
+      for (const grp of this.fillOn() ? fillGroups(free, s.settings.size || 2) : groupUp(free, s.settings.size || 2)) this.startGame(grp, s.settings);
     } else if (m.t === "end") {
       const g = s.games[m.gid]; if (!g || g.phase === "over") return;
       endAny(g, "teacher"); this.finish(g);
@@ -363,6 +370,7 @@ export class Classroom extends DurableObject {
       if (s.tour && s.tour.names[st.sid]) s.tour.names[st.sid] = name;
     } else if (m.t === "settings") {
       if ("armyView" in m) s.settings.armyView = !!m.armyView;
+      if ("fill" in m) s.settings.fill = !!m.fill;
       if ("game" in m || "size" in m) Object.assign(s.settings, cleanPref("game" in m ? m.game : s.settings.game, "size" in m ? m.size : s.settings.size));
     } else if (m.t === "clear") {
       s.history = []; s.stats = emptyStats();
@@ -374,12 +382,19 @@ export class Classroom extends DurableObject {
   // ---------- helpers ----------
   busy(st) { const g = st.gameId && this.s.games[st.gameId]; return !!(g && g.phase !== "over"); }
   // start a game for 2-4 students. pref.game: "base" or "sf". 2-player Base uses the classic engine.
+  // computer fill: how many seats a class game with k students gets (0 = no computer players): only in class games, with the
+  // teacher's Fill option on, and never the classic 2-player Base game (that one has no computer players on the server)
+  fillOn() { const s = this.s; return !this.isGuestRoom() && !!s.settings.fill && !(M.normGame(s.settings.game) === "base" && (s.settings.size || 2) === 2); }
+  fillTo(k) { const size = this.s.settings.size || 2; return this.fillOn() && k < size ? size : 0; }
   startGame(list, pref, target) {
     const s = this.s, id = rid(8), ps = shuffle(list.slice());
-    const sids = ps.map(x => x.sid), names = ps.map(x => x.name), game = (pref && pref.game) || "base";
-    s.games[id] = M.normGame(game) === "base" && ps.length === 2
+    let sids = ps.map(x => x.sid), names = ps.map(x => x.name); const game = (pref && pref.game) || "base";
+    const fill = pref === s.settings && !target ? this.fillTo(ps.length) : 0;
+    if (fill) { for (let k = 1; sids.length < fill; k++) { sids.push("cpu:" + id + ":" + k); names.push("Computer " + k); } }
+    s.games[id] = M.normGame(game) === "base" && sids.length === 2
       ? createGame(id, sids, names, target || 10, { pool: M.BASE_ARMIES })
-      : M.createMulti(id, sids, names, { game: M.normGame(game), target: target ? scaleTarget(target, ps.length) : undefined });
+      : M.createMulti(id, sids, names, { game: M.normGame(game), target: target ? scaleTarget(target, sids.length) : undefined });
+    if (fill) s.games[id].fill = sids.length - ps.length; // how many computer players
     for (const p of ps) p.gameId = id;
     this.cleanupGames();
     return id;
@@ -551,11 +566,18 @@ function readyForNext(g, i, m) {
   if (m.auto) return true;
   if (!g.nextVotes || g.nextVotes.round !== g.round) g.nextVotes = { round: g.round, who: [] };
   if (!g.nextVotes.who.includes(i)) g.nextVotes.who.push(i);
-  return g.nextVotes.who.length >= g.sids.length;
+  return g.nextVotes.who.length >= g.sids.filter(x => !isCpu(x)).length; // computer players are always ready
 }
 // who has clicked Next round this round (shown to the players)
-function nextReady(g) { return g.nextVotes && g.nextVotes.round === g.round ? g.nextVotes.who.slice() : []; }
+function nextReady(g) { const cpu = (g.sids || []).map((x, i) => isCpu(x) ? i : -1).filter(i => i >= 0); return (g.nextVotes && g.nextVotes.round === g.round ? g.nextVotes.who.slice() : []).concat(cpu); } // computer players are always ready
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// computer fill: split students into as few tables of the chosen size as fit, spread evenly (computers fill the rest)
+function fillGroups(list, size) {
+  if (!list.length) return [];
+  const k = Math.ceil(list.length / size), out = Array.from({ length: k }, () => []);
+  list.forEach((x, i) => out[i % k].push(x));
+  return out;
+}
 // split students into games of about the chosen size (Melee games hold 3 or 4, free-for-all games 5 to 8), never a game of 1
 function groupUp(list, size) {
   const n = list.length; if (n < 2) return [];
