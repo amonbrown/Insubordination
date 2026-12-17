@@ -140,13 +140,14 @@ const has = (f, p) => f.powers.includes(p);
 
 // one battle. Returns [winner 0|1|null, points, kind]. melee = Melee scoring changes.
 let NOUPS = false;
+let FLAT = false; // Battle Royale: upsets and underdog wins score 1 like any other win
 function compare(a, b, melee) {
   for (const [x, y, wi] of [[a, b, 0], [b, a, 1]]) {
     if (has(x, "trap") && y.card === "PHANTOM") return [1 - wi, 1, "battle"];
     if (has(x, "trap")) {
       const r = y.rank;
       if (r === null || r === 0 || r >= 6) return [wi, has(y, "titan") ? 1 : 2, "trap"];
-      let p = r === 4 ? 2 : 1; if (has(y, "steam")) p = 2; if (melee && has(y, "vines")) p = 1;
+      let p = r === 4 && !FLAT ? 2 : 1; if (has(y, "steam")) p = 2; if (melee && has(y, "vines")) p = 1;
       if (has(x, "hold")) p = 0;
       return [1 - wi, p, r === 4 ? "underdog" : "battle"];
     }
@@ -155,7 +156,7 @@ function compare(a, b, melee) {
     if (has(x, "codebreak") && x.cbGuess) { const hi = y.rank >= 7; if ((x.cbGuess === "high") === hi) return [wi, melee ? 1 : 2, "codebreak"]; }
   }
   for (const [x, y, wi] of [[a, b, 0], [b, a, 1]]) if (has(x, "nightwatch") && !has(y, "nightwatch")) {
-    if (y.rank >= 6) return [1 - wi, has(y, "longshot") ? 3 : y.listed === 4 ? 2 : 1, "battle"];
+    if (y.rank >= 6) return [1 - wi, has(y, "longshot") ? 3 : y.listed === 4 && !FLAT ? 2 : 1, "battle"];
     return [wi, melee ? 1 : 2, "nightwatch"];
   }
   let ra = a.rank, rb = b.rank;
@@ -170,6 +171,7 @@ function compare(a, b, melee) {
   if (ups(a, ra, b, rb)) { w = 0; p = 2; k = "upset"; if (has(b, "counter")) { w = 1; k = "counter"; p = 1; } }
   else if (ups(b, rb, a, ra)) { w = 1; p = 2; k = "upset"; if (has(a, "counter")) { w = 0; k = "counter"; p = 1; } }
   else { w = ra > rb ? 0 : 1; const wf = w === 0 ? a : b; if (wf.listed === 4) { p = 2; k = "underdog"; } else { p = 1; k = "battle"; } }
+  if (FLAT && (k === "upset" || k === "underdog")) p = 1;
   const win = w === 0 ? a : b, lose = w === 0 ? b : a;
   if (has(lose, "standfirm")) return [null, 0, "wall"];
   if (has(win, "longshot")) p = Math.max(p, 3);
@@ -185,6 +187,7 @@ function compare(a, b, melee) {
 // score every battle for a table of fighters (fs[i] = list of fighters). Returns {gains, battles, won, siege}
 function score(g, fs, mult) {
   const n = g.n, melee = n > 2, gains = Array(n).fill(0), battles = [], won = new Set();
+  FLAT = !!g.ffa;
   const lead = fs.map(l => Math.max(...l.map(f => f.tgt !== undefined ? f.tgt : f.rank)));
   let pairs = [];
   if (n === 2) pairs = [[0, 1]];

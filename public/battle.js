@@ -24,7 +24,7 @@ const NOTE = {
   SHATTER: ONE_WIN, BACKDRAFT: ONE_WIN,
   COUNCIL: "In Battle Royale, there's no target, so it plays the 2-player way: it counts as a General against an Officer.",
   FLANK: "In Battle Royale, there's no target to go around, so it battles every player like any other card.",
-  TRAP: "In Battle Royale, there's no target. It battles every player: it beats Officers and High Command for 2 and loses to the rest.",
+  TRAP: "In Battle Royale, there's no target. It battles every player: it beats Officers and High Command for 2 and loses to the rest. A Corporal that beats it scores 1.",
   CODEBREAK: "In Battle Royale, there's no target. Your call counts in every battle, and each right call wins 1.",
   NIGHTWATCH: "In Battle Royale, there's no target. It battles every player, and each win scores 1.",
   SWITCH: "In Battle Royale, you may switch to any other player's rank. Cards that match it are a standoff.",
@@ -196,7 +196,7 @@ function render() {
     app.innerHTML = head + `<div class="panel rules"><h2>HOW BATTLE ROYALE WORKS</h2><ul>
       <li>All ${NP} armies from the four Forces editions are in. You pick one; the computer takes the other ${NP - 1}.</li>
       <li>Every round, everyone plays a card at the same time. There's no target: <b>your card battles every other card on the table</b>.</li>
-      <li>Normal scoring in every battle: 1 point for a win, 2 for an upset, 2 for an underdog win. Ties are a standoff. No sieges.</li>
+      <li>Every win scores 1 point, <b>including upsets and underdog wins</b> (they're worth 1 here, not 2). Ties are a standoff. No sieges.</li>
       <li>After ${ROUNDS} rounds, most points wins. Watch the <b>Crowd Report</b> to see what the room is playing.</li>
       <li>Some special cards work a little differently here. A note shows next to the card in your hand.</li></ul></div>` + armyPickHTML({ ...view, names: ["You", ...Array(NP - 1).fill("")].map((x, i) => i ? x : "You") }, 0).replace(/<p>Players:[\s\S]*?<\/p>/, `<p>You against ${NP - 1} computer armies. Pick yours, and the computer takes the rest. Hover over a special card to see what it does.</p>`);
     app.querySelectorAll("[data-army]").forEach(b => b.onclick = () => claim(b.dataset.army));
