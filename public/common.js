@@ -417,7 +417,7 @@ function multiBoardHTML(g, opts = {}) {
       : roles.target >= 0 ? `<div class="role ally">🤝 ${i === me ? "YOU: ALLY" : me >= 0 && roles.target === me ? "ATTACKING YOU" : "ALLY"}</div>`
       : `<div class="role open">⚔ EVERYONE BATTLES</div>`) : "";
     return `<div class="seat ${i === me ? "me" : ""} ${roles && roles.target === i ? "is-tgt" : roles && roles.target >= 0 ? "is-ally" : ""}" style="--ac:${acol(i)}">${role}<div class="sh"><div><div class="snm">${esc(g.names[i]).toUpperCase()}${i === me ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div></div>
-      <div class="stag"><span>${g.score[i]}</span><small>/${g.target}</small></div></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%"></div></div>
+      <div class="stag"><span>${g.score[i]}</span><small>/${g.target}</small></div></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%;background:${acol(i)}"></div></div>
       <div class="splay">${slot}</div>${fd}${acting ? `<div class="acting">${ACTING[g.actKinds && g.actKinds[i]] || (g.phase === "call" ? ACTING.call : "Choosing…")}</div>` : ""}
       <div class="shand">${hand}</div><div class="counts"><span>Deck <b>${g.deckN[i] ?? 22}</b></span><span>Discard <b>${g.discardN[i] ?? 0}</b></span></div></div>`;
   };

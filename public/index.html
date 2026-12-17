@@ -491,7 +491,7 @@ function renderGame(g, extra) {
     const handHTML = mine ? myHand.map(c => cardImg(cardSrc(i, c), "sm" + (canPick ? " pick" : ""), canPick ? `data-c="${c}" title="Play the ${rank(c)}"` : `title="${rank(c)}"`)).join("")
       : (g.oppHand ? g.oppHand.map(c => cardImg(cardSrc(i, c), "sm")).join("") : Array(g.handN[i] - (g.picked[i] && !g.plays ? 0 : 0)).fill(0).map(() => cardImg(backSrc(i), "sm")).join(""));
     return `<div class="nm" style="color:${acol(i)}">${esc(names[i]).toUpperCase()}${mine ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div>
-      <div class="tag" style="background:${acol(i)}"><span>${g.score[i]}</span><small>POINTS</small></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / (g.target || 10))}%"></div></div>
+      <div class="tag" style="background:${acol(i)}"><span>${g.score[i]}</span><small>POINTS</small></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / (g.target || 10))}%;background:${acol(i)}"></div></div>
       <div class="lbl">${mine ? "YOUR HAND" : "HAND"}</div><div class="hand">${handHTML || '<i class="muted">empty</i>'}</div>
       <div class="counts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div>
       ${mine && g.army ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}`;

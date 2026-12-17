@@ -232,7 +232,7 @@ function watchHTML(S) {
   const n = g.names, live = S.games.filter(x => x.phase !== "over"), k = live.findIndex(x => x.id === g.id);
   const shownNow = g.phase === "result" || g.phase === "siege-reveal" || g.phase === "over";
   const side = i => `<div class="wnm s${i}" style="color:${acol(i)}">${esc(n[i]).toUpperCase()}</div><div class="arm" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.18em;color:var(--dim)">${aname(i).toUpperCase()} ARMY</div>
-    <div class="wtag s${i}" style="background:${acol(i)}"><span>${g.score[i]}</span><small>OF ${g.target} POINTS</small></div><div class="wmeter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%"></div></div>
+    <div class="wtag s${i}" style="background:${acol(i)}"><span>${g.score[i]}</span><small>OF ${g.target} POINTS</small></div><div class="wmeter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%;background:${acol(i)}"></div></div>
     <div class="wlbl">${hideHands ? "HAND (HIDDEN)" : `HAND (ONLY YOU AND ${esc(n[i]).toUpperCase()} SEE THIS)`}</div><div class="whand">${(g.hands[i] || []).map(c => hideHands ? cardImg(backSrc(i), "") : cardImg(cardSrc(i, c), "", `title="${rank(c)}"`)).join("") || '<i class="muted">empty</i>'}</div>
     <div class="wcounts"><span>Deck <b>${g.deckN[i]}</b></span><span>Discard <b>${g.discardN[i]}</b></span></div>`;
   const slot = i => {
