@@ -59,7 +59,8 @@ const listed = c => typeof c === "string" ? SR[c] : c;
 export function createMulti(id, sids, names, opts = {}) {
   const n = sids.length;
   const game = normGame(opts.game || (opts.sf ? "sf" : "base"));
-  const g = { kind: "multi", id, sids, names, n, game, sf: game !== "base", target: opts.target || TARGET[n] || 10,
+  const g = { kind: "multi", id, sids, names, n, game, sf: game !== "base", target: opts.ffa ? 99999 : opts.target || TARGET[n] || 10,
+    ffa: !!opts.ffa, maxRounds: opts.ffa ? opts.rounds || 12 : 0, // Battle Royale: no target, every card battles every other card, a set number of rounds
     pool: poolOf(game), armies: Array(n).fill(null),
     decks: [], hands: [], disc: [], score: Array(n).fill(0), round: 0, phase: "army",
     fx: Array.from({ length: n }, () => ({ extra: 0, bonus: 0, wing: false, repair: false })), intel: Array(n).fill(null), scan: Array(n).fill(null),
@@ -100,6 +101,7 @@ export function startRound(g) {
     const cap = (g.fx[i].cap3 ? 3 : handSize(g)) + (g.fx[i].extra || 0); g.fx[i].extra = 0;
     while (g.hands[i].length < cap && g.decks[i].length) g.hands[i].push(g.decks[i].pop());
   }
+  if (g.maxRounds && g.round >= g.maxRounds) { endMulti(g, "rounds"); return; }
   if (g.hands.some(h => h.length === 0)) { endMulti(g, "out"); return; }
   g.round++; g.t = freshTable(g.n); g.phase = "choose";
   for (let i = 0; i < g.n; i++) { // Reveille: the players it beat reveal first this round
@@ -186,6 +188,7 @@ function score(g, fs, mult) {
   const lead = fs.map(l => Math.max(...l.map(f => f.tgt !== undefined ? f.tgt : f.rank)));
   let pairs = [];
   if (n === 2) pairs = [[0, 1]];
+  else if (g.ffa) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j]); }
   else {
     let lead2 = lead.slice(); if (false) fs.forEach((l, x) => { if (l.some(f => has(f, "council"))) lead2[x] = 99; });
     const low = Math.min(...lead2), L = lead2.filter(x => x === low).length === 1 ? lead2.indexOf(low) : -1;
@@ -208,14 +211,17 @@ function score(g, fs, mult) {
       pairs = pairs.filter(([x, y]) => !((x === i && y === L) || (x === L && y === i))); pairs.push(i < best ? [i, best] : [best, i]);
     }
   }
+  const once = new Set(); // Battle Royale: Thorns and Mirage pay out once a round, not once per battle
+  const off = f => g.ffa && (has(f, "sand") || has(f, "truce") || has(f, "scorched")); // Battle Royale: these cards sit the round out
   for (const [i, j] of pairs) for (const a of fs[i]) for (const b of fs[j]) {
+    if (off(a) || off(b)) continue;
     let [w, p, k] = compare(a, b, melee);
     const rec = { i, j, ci: a.card, cj: b.card, w: w === null ? null : (w === 0 ? i : j), p: 0, k };
     if (w !== null) {
       const wi = w === 0 ? i : j, li = w === 0 ? j : i, wf = w === 0 ? a : b, lf = w === 0 ? b : a;
-      if (melee && p && has(wf, "mirage")) p += 1;
-      if (melee && has(lf, "hold")) { gains[li] += mult; rec.hold = mult; }
-      if (has(lf, "thorns")) { gains[li] += mult; rec.thorns = mult; }
+      if (melee && p && has(wf, "mirage") && !(g.ffa && once.has("m" + wi))) { p += 1; once.add("m" + wi); }
+      if (melee && !g.ffa && has(lf, "hold")) { gains[li] += mult; rec.hold = mult; }
+      if (has(lf, "thorns") && !(g.ffa && once.has("t" + li))) { gains[li] += mult; rec.thorns = mult; once.add("t" + li); }
       rec.wf = wf; rec.lf = lf; rec.wi = wi; rec.li = li;
       if (has(wf, "raid")) { gains[li] -= mult; rec.raid = mult; p = 0; }
       rec.p = p * mult; gains[wi] += p * mult; won.add(wi);
@@ -233,12 +239,12 @@ export function reveal(g, st) {
   t.hist.push({ level: t.level, plays: t.plays.map(p => p.slice()) });
   for (const p of t.plays) for (const c of p) if (typeof c === "number" && st) st.cards[c].played++;
   // 1. Sandstorm cancels the round
-  if (t.plays.some(p => p.includes("SAND"))) {
+  if (!g.ffa && t.plays.some(p => p.includes("SAND"))) {
     const who = t.plays.findIndex(p => p.includes("SAND"));
     t.res = { k: "sandstorm", gains: Array(n).fill(0), battles: [], notes: [`${g.names[who]}'s Sandstorm cancels the round. Nobody scores.`] };
     return finishRound(g, st);
   }
-  if (t.plays.some(p => p.includes("TRUCE"))) {
+  if (!g.ffa && t.plays.some(p => p.includes("TRUCE"))) {
     const who = t.plays.findIndex(p => p.includes("TRUCE"));
     const tg = Array(n).fill(1); if (n > 2) tg[who] = 2;
     t.res = { k: "truce", gains: tg, battles: [], notes: [`${g.names[who]}'s Truce: nobody battles, and everyone scores 1.`] };
@@ -299,6 +305,7 @@ function spyCands(g, i) { // every opponent tied for the most points
 }
 function spyLook(g, i, why, who) { // show the leader's hand now, or ask which tied leader to look at (between rounds)
   const c = spyCands(g, i);
+  if (g.ffa && c.length > 1) c.splice(0, c.length, c[Math.floor(Math.random() * c.length)]); // Battle Royale: a tie for first is picked at random
   if (c.length === 1) { const j = c[0]; g.intel[i] = { from: j, cards: g.hands[j].slice(), why }; g.t.notes.push(`${g.names[i]}'s ${who} sees ${g.names[j]}'s hand.`); }
   else { g.fx[i].peek = { opts: c, why }; g.t.notes.push(`${g.names[i]}'s ${who}: ${c.map(j => g.names[j]).join(" and ")} are tied for the lead, so ${g.names[i]} picks whose hand to see.`); }
 }
@@ -357,7 +364,7 @@ function afterCalls(g, st) {
     f.rank = best[1]; f.listed = best[1];
   }
   if (n > 2 && false) for (const l of fs) for (const f of l) if (has(f, "council")) f.rank = 9;
-  if (n === 2 || false) for (let i = 0; i < n; i++) for (const f of fs[i]) if (has(f, "council") && fs.some((l, j) => j !== i && l.some(o => o.rank >= 6 && o.rank <= 8))) f.rank = 9;
+  if (n === 2 || g.ffa) for (let i = 0; i < n; i++) for (const f of fs[i]) if (has(f, "council") && fs.some((l, j) => j !== i && l.some(o => o.rank >= 6 && o.rank <= 8))) f.rank = 9;
   t.dec = t.dec || { done: {}, sw: {}, council: {}, flank: {} };
   const act = decideActs(g);
   if (Object.keys(act).length) { t.act = act; g.phase = "decide"; return; }
@@ -373,8 +380,8 @@ function decideActs(g) {
       if (opts.length > 1) act[i] = { kind: "switch", k, opts, who: Object.fromEntries(opts.slice(1).map(r => [r, [...Array(n).keys()].filter(j => j !== i && fs[j].some(o => o.rank === r))])) };
       else d.done[`sw:${i}:${k}`] = true;
     }
-    if (!act[i] && n > 2 && has(f, "council") && !d.done[`council:${i}`]) act[i] = { kind: "target", why: "Overrule", opts: [...Array(n).keys()].filter(j => j !== i) };
-    if (!act[i] && n > 2 && has(f, "flank") && !d.done[`flank:${i}`]) act[i] = { kind: "target", why: "Flanking Ride", opts: [...Array(n).keys()].filter(j => j !== i) };
+    if (!act[i] && n > 2 && !g.ffa && has(f, "council") && !d.done[`council:${i}`]) act[i] = { kind: "target", why: "Overrule", opts: [...Array(n).keys()].filter(j => j !== i) };
+    if (!act[i] && n > 2 && !g.ffa && has(f, "flank") && !d.done[`flank:${i}`]) act[i] = { kind: "target", why: "Flanking Ride", opts: [...Array(n).keys()].filter(j => j !== i) };
   });
   return act;
 }
@@ -419,7 +426,7 @@ function battle(g, st) {
   const wing = t.wingRound && t.level === 0;
   const mult = melee ? [1, 2, 3][t.level] : 1;
   const r = score(g, fs, mult);
-  const tie = !wing && (n === 2 ? (r.battles[0].w === null && r.battles[0].k === "standoff") || (mirage && t.level === 0) : r.lead.every(x => x === r.lead[0]));
+  const tie = !wing && !g.ffa && (n === 2 ? (r.battles[0].w === null && r.battles[0].k === "standoff") || (mirage && t.level === 0) : r.lead.every(x => x === r.lead[0]));
   if (tie) {
     if (st) { if (t.level === 0) st.sieges++; else if (t.level === 1) st.reinforcements++; }
     if (t.level === 2) { t.res = { k: "stalemate", gains: Array(n).fill(0), battles: r.battles, notes: t.notes.concat(["Tied three times: stalemate. Nobody scores."]) }; if (st) st.stalemates++; return finishRound(g, st); }
@@ -445,23 +452,36 @@ function battle(g, st) {
     const wc = b.w === b.i ? b.ci : b.cj; if (typeof wc === "number") st.cards[wc].won++;
   }
   if (n === 2 && t.level > 0 && r.battles[0].w !== null && has(fs[r.battles[0].w][0], "raid")) { const wi = r.battles[0].w; gains = [0, 0]; gains[1 - wi] = -1; }
-  if (t.plays.some(p => p.includes("SCORCHED"))) { gains = Array(n).fill(0); r.battles.forEach(b => { b.p = 0; }); }
+  if (!g.ffa && t.plays.some(p => p.includes("SCORCHED"))) { gains = Array(n).fill(0); r.battles.forEach(b => { b.p = 0; }); }
   for (const i of t.life || []) t.notes.push(`${g.names[i]}'s Lifeline scores 1.`);
+  if (g.ffa) for (let i = 0; i < n; i++) {
+    if (t.plays[i].includes("TRUCE")) { gains[i] += 2; t.notes.push(`${g.names[i]}'s Truce sits the round out and scores 2.`); }
+    if (t.plays[i].includes("SAND")) t.notes.push(`${g.names[i]}'s Sandstorm calls off its own battles. Nobody scores against it.`);
+    if (t.plays[i].includes("SCORCHED")) t.notes.push(`${g.names[i]}'s Scorched Earth: nobody scores against it, and ${g.names[i]} draws a new hand.`);
+  }
+  // Battle Royale: a power that hits "the player it beat" (or "the winner") hits just one player: the highest-ranked card it beat (or that beat it)
+  const best = new Map(), keep = (f, p, b, v) => { let m = best.get(f); if (!m) best.set(f, m = {}); if (!m[p] || v > m[p].v) m[p] = { b, v }; };
+  if (g.ffa) for (const b of r.battles) {
+    if (b.w === null || !b.wf) continue;
+    for (const p of ["landslide", "sunburst", "reveille", "uplink"]) if (has(b.wf, p)) keep(b.wf, p, b, b.lf.rank);
+    for (const p of ["shatter", "backdraft"]) if (has(b.lf, p)) keep(b.lf, p, b, b.wf.rank);
+  }
+  const hit = (f, p, b) => has(f, p) && (!g.ffa || (best.get(f) && best.get(f)[p] && best.get(f)[p].b === b));
   t.res = { k: melee && t.level ? (t.level === 1 ? "siege" : "reinforcements") : "round", gains, battles: r.battles, notes: t.notes, mult };
   // 7. after the battle: new-army powers that act on the player each card beat
   const upl = {};
   if (!(n === 2 && t.level > 0 && gains.every(x => x === 0))) for (const b of r.battles) {
     if (b.w === null || !b.wf) continue;
-    if (has(b.wf, "landslide")) for (let q = 0; q < 2 && g.decks[b.li].length; q++) g.disc[b.li].push(g.decks[b.li].pop());
-    if (has(b.wf, "sunburst")) (g.fx[b.wi].burst = g.fx[b.wi].burst || []).push(b.li);
+    if (hit(b.wf, "landslide", b)) for (let q = 0; q < 2 && g.decks[b.li].length; q++) g.disc[b.li].push(g.decks[b.li].pop());
+    if (hit(b.wf, "sunburst", b)) (g.fx[b.wi].burst = g.fx[b.wi].burst || []).push(b.li);
     if (has(b.lf, "rescue")) g.fx[b.li].extra = 1;
-    if (has(b.wf, "reveille")) (g.fx[b.wi].rev = g.fx[b.wi].rev || []).push(b.li);
+    if (hit(b.wf, "reveille", b)) (g.fx[b.wi].rev = g.fx[b.wi].rev || []).push(b.li);
     if (has(b.wf, "search")) g.fx[b.wi].search = true; // after the round: put a card from the discard pile on top of the deck
-    if (has(b.wf, "uplink")) (upl[b.wi] = upl[b.wi] || []).includes(b.li) || upl[b.wi].push(b.li);
-    if (has(b.lf, "shatter")) g.fx[b.wi].cap3 = true;
+    if (hit(b.wf, "uplink", b)) (upl[b.wi] = upl[b.wi] || []).includes(b.li) || upl[b.wi].push(b.li);
+    if (hit(b.lf, "shatter", b)) g.fx[b.wi].cap3 = true;
     if (has(b.lf, "promotion")) g.fx[b.li].promo = true;
     if (has(b.wf, "battleplan")) g.fx[b.wi].plan = true; // after the round: look at the top 3 of your deck, add one to your hand
-    if (has(b.lf, "backdraft") && g.hands[b.wi].length) { const h = g.hands[b.wi]; g.disc[b.wi].push(h.splice(Math.floor(Math.random() * h.length), 1)[0]); }
+    if (hit(b.lf, "backdraft", b) && g.hands[b.wi].length) { const h = g.hands[b.wi]; g.disc[b.wi].push(h.splice(Math.floor(Math.random() * h.length), 1)[0]); }
     if (has(b.wf, "supply") && !g.fx[b.wi].supply) { // draw 2 now; after the round, discard 1
       for (let q = 0; q < 2 && g.decks[b.wi].length; q++) g.hands[b.wi].push(g.decks[b.wi].pop());
       g.fx[b.wi].supply = true;
@@ -479,6 +499,7 @@ function battle(g, st) {
     if (fs[i].some(f => has(f, "scramble"))) for (let j = 0; j < n; j++) if (j !== i) { const k = g.hands[j].length; g.decks[j].push(...g.hands[j]); g.hands[j] = []; shuffle(g.decks[j]); while (g.hands[j].length < k && g.decks[j].length) g.hands[j].push(g.decks[j].pop()); }
   }
   if (fs.some(l => l.some(f => has(f, "scorched")))) for (let i = 0; i < n; i++) {
+    if (g.ffa && !fs[i].some(f => has(f, "scorched"))) continue; // Battle Royale: only the Scorched Earth player redraws
     g.decks[i].push(...g.hands[i]); g.hands[i] = []; shuffle(g.decks[i]);
     while (g.hands[i].length < handSize(g) && g.decks[i].length) g.hands[i].push(g.decks[i].pop());
   }
@@ -622,7 +643,7 @@ export function viewMulti(g, i, opts = {}) {
   const first = (g.phase === "choose" && t.first) || {};
   const early = {}; for (const j of first[i] || []) if (done(g, j)) early[j] = t.plays[j]; // Reveille: cards revealed to me first
   const revealTo = Object.keys(first).map(Number).filter(h => first[h].includes(i));
-  return { multi: true, id: g.id, me: i, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, early, waitOn: waitingOn(g, i), revealTo, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
+  return { multi: true, ffa: !!g.ffa, maxRounds: g.maxRounds || 0, id: g.id, me: i, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, early, waitOn: waitingOn(g, i), revealTo, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.disc.map(d => d.length), hand: (g.hands[i] || []).slice(), handN: g.hands.map(h => (h || []).length),
     level: t.level, need: t.need, picked: t.plays.map((p, k) => !!p && p.length >= t.need[k]), myPlay: t.plays[i], plays: shown ? t.plays : null,
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 12),
