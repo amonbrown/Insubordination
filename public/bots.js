@@ -3,7 +3,7 @@
 import * as M from "./multi.js";
 
 const P = new URLSearchParams(location.search);
-const GAME = P.get("game") === "ef" ? "sf+ef" : M.normGame(P.get("game"));
+const GAME = M.normGame(P.get("game")); // each edition stands alone: "ef" is Elite Forces only
 const NP = [2, 3, 4].includes(+P.get("size")) ? +P.get("size") : 2;
 const ARMY_OK = P.get("army") === "1"; // "View my army": always for special guests, the teacher's toggle for a class
 let armyOpen = false;

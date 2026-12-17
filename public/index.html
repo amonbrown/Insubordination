@@ -565,7 +565,7 @@ function rulesHTML(me) {
 }
 
 try { guest = JSON.parse(sessionStorage.getItem("insub-guest") || "null"); } catch (e) { guest = null; }
-try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && typeof p.game === "string" && [2, 3, 4].includes(p.size)) gpref = { game: p.game === "ef" ? "sf+ef" : normGame(p.game), size: p.size }; } catch (e) {}
+try { const p = JSON.parse(load("insub-gpref") || "null"); if (p && typeof p.game === "string" && [2, 3, 4].includes(p.size)) gpref = { game: normGame(p.game), size: p.size }; } catch (e) {}
 if (guest) { code = "guests"; myName = guest.user; connect(); render(); }
 else {
   code = load("insub-code"); myName = load("insub-name");
