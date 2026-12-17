@@ -169,6 +169,23 @@ function board() {
   return `<aside class="panel lb"><h2>LEADERBOARD</h2><ol>${ord.map(([s, i], k) => { if (s !== prev) { place = k + 1; prev = s; }
     return `<li class="${i === 0 ? "me" : ""}"><span class="pl">${place}</span><span class="dot" style="background:${col(i)}"></span><span class="pn">${esc(nm(i))}</span>${gains && gains[i] ? `<span class="pg">+${gains[i]}</span>` : ""}<b>${s}</b></li>`; }).join("")}</ol></aside>`;
 }
+// the Top 8: the 8 highest scores and the card each one played (this round once it's revealed, otherwise last round). You get a 9th spot if you're not in it.
+function top8() {
+  const now = g.t && g.t.res && ["result", "repair", "over", "decide", "call"].includes(g.phase);
+  const last = now ? { plays: g.t.hist[0].plays, gains: g.t.res.gains, r: g.round } : g.log[0] ? { plays: g.log[0].h[0].plays, gains: g.log[0].res.gains, r: g.log[0].r } : null;
+  const rankd = g.score.map((s, i) => [s, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  const placeOf = i => 1 + g.score.filter(x => x > g.score[i]).length;
+  const top = rankd.slice(0, 8).map(x => x[1]);
+  const seats = top.includes(0) ? top : top.concat([0]);
+  const tile = i => {
+    const p = last && last.plays[i], gain = last ? last.gains[i] : 0;
+    return `<div class="t8${i === 0 ? " me" : ""}${!top.includes(i) ? " extra" : ""}" style="--ac:${col(i)}"><div class="t8h"><span class="t8p">${ord(placeOf(i))}</span><span class="t8n">${esc(nm(i))}</span><b>${g.score[i]}</b></div>
+      <div class="t8c">${p ? p.map(c => cardImg(cardSrc(i, c), "sm", `title="${esc(rank(c))}"`)).join("") : cardImg(backSrc(i), "sm")}</div>
+      <div class="t8r">${p ? esc(p.map(rank).join(" + ")) : "—"}${p ? ` <span class="${gain > 0 ? "up" : ""}">${gain > 0 ? "+" : ""}${gain}</span>` : ""}</div></div>`;
+  };
+  const when = !last ? "Their cards show here after the first reveal." : now ? `What they played in round ${last.r}.` : `What they played last round (round ${last.r}). This round's cards stay secret until the reveal.`;
+  return `<div class="panel top8"><div class="t8top"><h2>TOP 8</h2><span class="muted small">${when}</span></div><div class="t8row" style="--cols:${seats.length}">${seats.map(tile).join("")}</div></div>`;
+}
 function myPlace() { const me = g.score[0]; return 1 + g.score.filter(x => x > me).length; }
 function render() {
   clearTimeout(timer);
@@ -206,7 +223,7 @@ function render() {
   if (!actHTML && playAsk && canPickNow) actHTML = playChoiceHTML(playAsk, view);
   const sp = g.hands[0].filter(c => typeof c === "string");
   const shown = g.t && g.t.plays && g.t.plays[0] && g.t.plays[0].length ? g.t.plays[0] : null;
-  app.innerHTML = `${head}<div class="royale"><section class="panel main">
+  app.innerHTML = `${head}${top8()}<div class="royale"><section class="panel main">
     <div class="rnd">ROUND ${g.round} OF ${ROUNDS} · YOU'RE IN ${ord(myPlace()).toUpperCase()} PLACE · ${g.score[0]} POINTS</div>
     ${shown ? `<div class="played">${shown.map(c => cardImg(cardSrc(0, c), "mid", `title="${esc(rank(c))}"`)).join("")}<span>YOUR CARD</span></div>` : ""}
     <div class="mcenter">${mid}${actHTML}</div>
