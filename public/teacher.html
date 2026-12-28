@@ -170,6 +170,7 @@ function multiCard(g) {
     <span class="sc" style="color:${acol(i)}">${g.score[i]}</span></div>`;
   let status = "";
   if (g.phase === "army") status = "Choosing armies: " + n.map((x, i) => `${esc(x)} ${g.armies[i] ? "✓ " + aname(i) : "…"}`).join(", ");
+  if (g.phase === "brief") status = `Showing special cards · ${((g.brief && g.brief.who) || []).length} of ${n.length} ready`;
   if (g.phase === "choose" || g.phase === "siege") status = `${g.phase === "siege" ? (g.level === 1 ? "Siege · " : "Reinforcements · ") : ""}Waiting on ${n.filter((_, i) => !g.picked[i]).map(esc).join(", ")}`;
   if (g.phase === "siege-reveal") status = g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!";
   if (g.phase === "call") status = `Spotter: waiting on ${g.acting.map(i => esc(n[i])).join(", ")}`;
@@ -212,6 +213,7 @@ function watchMulti(S, g) {
   const n = g.names, live = S.games.filter(x => x.phase !== "over"), k = live.findIndex(x => x.id === g.id);
   let mid = "";
   if (g.phase === "army") mid = armyPickHTML(g, -1);
+  if (g.phase === "brief") mid = briefHTML(g, -1, { left: g.brief ? (30000 - (Date.now() - g.brief.at)) / 1000 : 30 });
   if (g.phase === "choose" || g.phase === "siege") mid = `<div class="prompt">${g.phase === "siege" ? (g.level === 1 ? "SIEGE! " : "REINFORCEMENTS! ") : ""}Waiting on ${n.filter((_, i) => !g.picked[i]).map(esc).join(", ")}…</div>`;
   if (g.phase === "siege-reveal") mid = `<div class="banner">${g.level === 1 ? "SIEGE!" : "REINFORCEMENTS!"}</div>`;
   if (g.phase === "call") mid = `<div class="banner">SPOTTER!</div><div class="sub">Waiting on ${g.acting.map(i => esc(n[i])).join(", ")} to call in a card.</div>`;
@@ -222,7 +224,7 @@ function watchMulti(S, g) {
       <span style="flex:1"></span>
       ${live.length > 1 || (live.length && k < 0) ? `<button id="wPrev" ${k <= 0 && k !== -1 ? "disabled" : ""}>← Previous game</button><button id="wNext" ${k >= live.length - 1 ? "disabled" : ""}>Next game →</button><span class="m">${k >= 0 ? `${k + 1} OF ${live.length} LIVE` : `${live.length} LIVE`}</span>` : ""}
       <button id="wHide" title="Use this when the screen is on a projector">${hideHands ? "👁 Show hands" : "🙈 Hide hands (projector)"}</button>${g.phase !== "over" ? `<button id="wEnd">End game</button>` : ""}<button class="cl" id="wClose">Close (Esc)</button></div>
-    <div class="wgrid"><section class="panel mboard">${g.phase === "army" ? "" : multiBoardHTML(g, { teacher: true, hide: hideHands })}<div class="mcenter">${mid}</div></section>
+    <div class="wgrid"><section class="panel mboard">${g.phase === "army" || g.phase === "brief" ? "" : multiBoardHTML(g, { teacher: true, hide: hideHands })}<div class="mcenter">${mid}</div></section>
       <aside class="panel wlog"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, n) || '<div class="muted">Battle reports appear here.</div>'}</aside></div></div>`;
 }
 function watchHTML(S) {

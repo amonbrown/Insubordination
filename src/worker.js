@@ -8,7 +8,13 @@ const EXP = M.EXP_KEYS; // expansions: sf Special Forces · ef Elite Forces · a
 const isMulti = g => g && g.kind === "multi";
 // computer fill: computer players take empty seats in a class game. Their seat ids start with "cpu:" and they belong to no student
 const isCpu = sid => typeof sid === "string" && sid.startsWith("cpu:");
-function runBots(g, stats) { if (isMulti(g) && g.phase !== "over" && g.sids.some(isCpu)) AI.botsAct(g, i => isCpu(g.sids[i]), stats); }
+function runBots(g, stats) {
+  if (isMulti(g) && g.phase !== "over" && g.sids.some(isCpu)) AI.botsAct(g, i => isCpu(g.sids[i]), stats);
+  if (isMulti(g) && g.phase === "brief" && g.brief) { // computer players are always ready on the special-cards screen
+    g.sids.forEach((x, i) => { if (isCpu(x) && !g.brief.who.includes(i)) g.brief.who.push(i); });
+    if (!g.sids.some(x => !isCpu(x))) { M.startBattle(g); runBots(g, stats); }
+  }
+}
 const winnerAny = g => isMulti(g) ? M.winnerOfMulti(g) : winnerOf(g);
 const endAny = (g, why) => isMulti(g) ? M.endMulti(g, why) : endGame(g, why);
 function cardOf(x) { return typeof x === "string" ? x.slice(0, 12) : x | 0; }
@@ -259,6 +265,11 @@ export class Classroom extends DurableObject {
       else if (m.t === "act") { // any other choice: Track Switch, a Melee target, Outrider, Search and Rescue, Supply Train, Battle Plan
         const v = m.card === null || m.card === undefined ? null : typeof m.card === "number" ? m.card : String(m.card).slice(0, 12);
         if (!M.doAct(g, i, v, s.stats)) return;
+      }
+      else if (m.t === "ready") { // the special-cards screen: Ready, or 30 seconds passed
+        if (g.phase !== "brief" || !g.brief) { this.broadcast(); return; }
+        if (m.auto) { if (Date.now() - g.brief.at < M.BRIEF_MS - 3000) { this.broadcast(); return; } M.startBattle(g); }
+        else M.briefReady(g, i, g.sids.map((x, k) => k));
       }
       else if (m.t === "next") { if (g.phase !== "result" || m.round !== g.round || !readyForNext(g, i, m)) { await this.save(); this.broadcast(); return; } M.nextRound(g); }
       else if (m.t === "siege") { if (m.round !== g.round || !M.toSiege(g)) return; }

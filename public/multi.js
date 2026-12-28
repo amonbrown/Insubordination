@@ -86,8 +86,19 @@ export function beginMulti(g) {
     if (g.sf) d.push(...SPECIALS[g.armies[i]]);
     g.decks[i] = shuffle(d); g.hands[i] = []; g.disc[i] = [];
   }
+  // special cards in play? Everyone sees every army's specials before the first battle (rulebook setup: "Show your special cards")
+  if (g.sf) { g.phase = "brief"; g.brief = { at: Date.now(), who: [] }; return; }
   g.phase = "dealt"; startRound(g);
 }
+export const BRIEF_MS = 30000; // the special-cards screen starts the game after 30 seconds, or sooner once everyone taps Ready
+// player i taps Ready; the game starts once every seat in `need` is ready
+export function briefReady(g, i, need) {
+  if (g.phase !== "brief" || !g.brief) return false;
+  if (!g.brief.who.includes(i)) g.brief.who.push(i);
+  if (need.every(j => g.brief.who.includes(j))) startBattle(g);
+  return true;
+}
+export function startBattle(g) { if (g.phase !== "brief") return false; g.brief = null; g.phase = "dealt"; startRound(g); return true; }
 
 function freshTable(n) { return { level: 0, plays: Array(n).fill(null), need: Array(n).fill(1), pot: Array.from({ length: n }, () => []), fd: Array(n).fill(0),
   hist: [], res: null, tie: null, act: null, mir: Array(n).fill(false), notes: [], wingRound: false, first: {} }; }
@@ -678,7 +689,7 @@ export function viewMulti(g, i, opts = {}) {
   const first = (g.phase === "choose" && t.first) || {};
   const early = {}; for (const j of first[i] || []) if (done(g, j)) early[j] = t.plays[j]; // Reveille: cards revealed to me first
   const revealTo = Object.keys(first).map(Number).filter(h => first[h].includes(i));
-  return { multi: true, ffa: !!g.ffa, sd: g.sd || null, maxRounds: g.maxRounds || 0, id: g.id, me: i, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, early, waitOn: waitingOn(g, i), revealTo, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
+  return { multi: true, ffa: !!g.ffa, sd: g.sd || null, brief: g.brief || null, maxRounds: g.maxRounds || 0, id: g.id, me: i, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, early, waitOn: waitingOn(g, i), revealTo, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.disc.map(d => d.length), hand: (g.hands[i] || []).slice(), handN: g.hands.map(h => (h || []).length),
     level: t.level, need: t.need, picked: t.plays.map((p, k) => !!p && p.length >= t.need[k]), myPlay: t.plays[i], plays: shown ? t.plays : null,
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 12),
@@ -690,7 +701,7 @@ export function viewMulti(g, i, opts = {}) {
 }
 export function teacherMulti(g) {
   const t = g.t || freshTable(g.n);
-  return { multi: true, ffa: !!g.ffa, sd: g.sd || null, id: g.id, sids: g.sids, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
+  return { multi: true, ffa: !!g.ffa, sd: g.sd || null, brief: g.brief || null, id: g.id, sids: g.sids, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.disc.map(d => d.length), hands: g.hands, level: t.level, need: t.need, plays: t.plays, picked: t.plays.map((p, k) => !!p && p.length >= t.need[k]),
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 8), acting: t.act ? Object.keys(t.act).map(Number) : [], actKinds: t.act ? Object.fromEntries(Object.entries(t.act).map(([k, v]) => [k, v.kind])) : {}, called: t.called || null,
     startedAt: g.startedAt, endedAt: g.endedAt };

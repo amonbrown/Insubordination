@@ -388,6 +388,19 @@ function multiFinal(g, me) {
   return [head, sub + " Final score: " + g.names.map((n, i) => `${esc(n)} ${g.score[i]}`).join(", ") + "."];
 }
 // army choosing screen. me = this player's seat, or -1 for the teacher
+// Show your special cards: every army's 2 specials, before the first battle. opts.button: show a Ready button; opts.left: seconds left
+function briefHTML(g, me, opts = {}) {
+  const who = (g.brief && g.brief.who) || [], n = g.names.length;
+  const rows = g.names.map((nm, i) => { const a = g.armies[i]; if (!a || !SPECIALS[a]) return "";
+    return `<div class="brrow" style="--ac:${acol(i)}"><div class="brh"><b>${i === me ? "YOU" : esc(nm).toUpperCase()}</b><span>${esc(aname(i))}</span>${who.includes(i) ? `<em>Ready ✓</em>` : ""}</div>
+      <div class="brcards">${SPECIALS[a].map(x => `<div class="brc">${cardImg(cardSrc(i, x), "mid", `title="${esc(rank(x))}"`)}<div><b>${esc(SNAME[x])}</b><p>${esc(spText(x, g.ffa))}</p></div></div>`).join("")}</div></div>`; }).join("");
+  const mine = me >= 0 && who.includes(me), waiting = g.names.map((x, j) => j).filter(j => !who.includes(j) && j !== me).map(j => esc(g.names[j]));
+  return `<div class="panel apick brief"><div class="kick2">${esc(gameLabel(g)).toUpperCase()}</div><h2>SHOW YOUR SPECIAL CARDS</h2>
+    <p>Before the first battle, look at every army's 2 special cards and what they do. Everyone's deck is shuffled with them inside.</p>
+    <div class="brgrid">${rows}</div>
+    ${opts.button && me >= 0 ? `<p style="margin-top:16px"><button class="go" id="briefReady"${mine ? " disabled" : ""}>${mine ? "Ready ✓" : "Ready"}</button></p>${mine && waiting.length ? `<div class="muted small">Waiting for ${waiting.join(", ")}… (${who.length} of ${n} ready)</div>` : ""}` : `<div class="muted small" style="margin-top:12px">${who.length} of ${n} ready</div>`}
+    <div class="nextin" id="briefIn">The game starts in ${Math.max(0, Math.ceil(opts.left ?? 30))}…</div></div>`;
+}
 function armyPickHTML(g, me) {
   const mine = me >= 0 ? g.armies[me] : null;
   const who = a => { const k = g.armies.indexOf(a); return k >= 0 ? g.names[k] : null; };

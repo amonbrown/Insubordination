@@ -284,6 +284,7 @@ function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function reconcile() {
   const g = state; clearTimeout(timers.next); clearTimeout(timers.siege);
   if (!g) { myPick = null; myPicks = []; return; }
+  if (g.multi && g.phase === "brief") { scheduleBrief(g); return; }
   if (g.multi) {
     if (myPicks.length && (g.picked[g.me] || (g.myPlay || []).length >= myPicks.length || !(g.phase === "choose" || g.phase === "siege"))) myPicks = [];
     if (g.phase === "result") scheduleNext(g);
@@ -293,6 +294,21 @@ function reconcile() {
   if (myPick && (myPick.round !== g.round || myPick.level !== g.level || g.picked[g.me])) myPick = null;
   if (g.phase === "result") scheduleNext(g);
   if (g.phase === "siege-reveal") timers.siege = setTimeout(() => send({ t: "siege", round: g.round }), 2200);
+}
+// the special-cards screen: starts the game after 30 seconds (BRIEF_MS) unless everyone taps Ready first
+const BRIEF_MS = 30000;
+let briefKey = "", briefAt = 0;
+function briefLeft() { return Math.max(0, BRIEF_MS - (Date.now() - briefAt)) / 1000; }
+function scheduleBrief(g) {
+  const key = g.id + ":brief";
+  if (key !== briefKey) { briefKey = key; briefAt = Date.now(); }
+  timers.next = setTimeout(() => send({ t: "ready", auto: true }), briefLeft() * 1000 + 300);
+  clearInterval(timers.tick);
+  timers.tick = setInterval(() => {
+    const el = document.getElementById("briefIn");
+    if (!el || !state || state.phase !== "brief") { clearInterval(timers.tick); return; }
+    const s = Math.ceil(briefLeft()); el.textContent = s > 0 ? `The game starts in ${s}…` : "Starting…";
+  }, 250);
 }
 // the points screen stays up for RESULT_MS before the next round starts, with a countdown on screen
 const RESULT_MS = 15000;
@@ -427,6 +443,11 @@ function renderAny(g, extra) {
   if (g.phase === "army") {
     app.innerHTML = `${tourBar()}${armyPickHTML(g, g.me)}`;
     app.querySelectorAll("[data-army]").forEach(b => b.onclick = () => send({ t: "army", army: b.dataset.army }));
+    bindRules(g.me); bindHow(); return;
+  }
+  if (g.multi && g.phase === "brief") {
+    app.innerHTML = `${tourBar()}${briefHTML(g, g.me, { button: true, left: briefLeft() })}`;
+    const b = document.getElementById("briefReady"); if (b) b.onclick = () => { b.disabled = true; send({ t: "ready" }); };
     bindRules(g.me); bindHow(); return;
   }
   return g.multi ? renderMulti(g, extra) : renderGame(g, extra);

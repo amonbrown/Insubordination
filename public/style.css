@@ -140,3 +140,17 @@ html[data-theme="af"] .bhead,html[data-theme="cf"] .bhead{background:rgba(0,0,0,
 /* free-for-all battle list: your battles, the rest folded */
 .bhead2{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.18em;color:var(--dim);margin:8px 0 2px}
 .allb{margin-top:6px} .allb summary{cursor:pointer;color:var(--olv);font-weight:700;font-size:14px;padding:4px 0}
+
+/* Show your special cards (before the first battle) */
+.brief .brgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:16px;text-align:left}
+.brrow{border:2px solid var(--ac);border-radius:12px;background:#fff;padding:10px 12px}
+.brh{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.brh b{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.04em;color:var(--ac)}
+.brh span{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.75}
+.brh em{margin-left:auto;font-style:normal;font-weight:700;color:var(--olv);font-size:13px}
+.brcards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.brc{display:flex;gap:8px;align-items:flex-start}
+.brc .card.mid{width:86px;height:120px;flex:none}
+.brc b{display:block;font-size:14px;margin-bottom:2px}
+.brc p{margin:0;font-size:12.5px;line-height:1.35}
+@media (max-width:560px){.brief .brgrid{grid-template-columns:1fr}.brcards{grid-template-columns:1fr}}

@@ -36,8 +36,11 @@ function claim(a) {
   if (M.claimArmy(g, 0, a)) return;
   const free = g.pool.filter(x => !g.armies.includes(x));
   for (let i = 1; i < g.n; i++) { const x = rnd(free.filter(y => !g.armies.includes(y))); M.claimArmy(g, i, x); }
-  M.beginMulti(g); act(() => {});
+  M.beginMulti(g);
+  if (g.phase === "brief") { g.brief.at = Date.now(); for (let i = 1; i < g.n; i++) g.brief.who.push(i); } // the computer players are ready
+  act(() => {});
 }
+function briefGo() { if (M.startBattle(g)) act(() => {}); }
 function next() { clearTimeout(autoNext); if (g.phase === "result") act(() => M.nextRound(g)); }
 
 // ---------- drawing ----------
@@ -46,6 +49,14 @@ function render() {
   view = M.viewMulti(g, 0, { army: true });
   useArmies(view.armies);
   const head = `<div class="bhead"><div class="kick2">PLAY THE COMPUTER</div><b>${esc(gameName(GAME, NP))} · ${NP} players</b><span style="flex:1"></span><button class="btn2" id="again">New game</button></div>`;
+  if (g.phase === "brief") { // Show your special cards: Ready, or 30 seconds
+    const left = () => Math.max(0, M.BRIEF_MS - (Date.now() - g.brief.at)) / 1000;
+    app.innerHTML = head + briefHTML(view, 0, { button: true, left: left() });
+    document.getElementById("briefReady").onclick = briefGo;
+    timer = setTimeout(briefGo, left() * 1000);
+    const tick = setInterval(() => { const el = document.getElementById("briefIn"); if (!el || g.phase !== "brief") return clearInterval(tick); const s = Math.ceil(left()); el.textContent = s > 0 ? `The game starts in ${s}…` : "Starting…"; }, 250);
+    bindAgain(); return;
+  }
   if (g.phase === "army") {
     app.innerHTML = head + armyPickHTML(view, 0);
     app.querySelectorAll("[data-army]").forEach(b => b.onclick = () => claim(b.dataset.army));
