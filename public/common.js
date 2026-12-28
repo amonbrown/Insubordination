@@ -210,12 +210,14 @@ function tieText(tie) {
     ? ["SIEGE!", `Both played a ${rank(tie.rank)}. Each side commits 2 cards face down, then plays another card for 2 points.`]
     : ["REINFORCEMENTS!", "Tied again! Each side commits 2 more cards face down and plays their last card for 3 points."];
 }
-function finalText(score, why, names, me, target) {
-  const [a, b] = score, w = a > b ? 0 : b > a ? 1 : -1;
+function finalText(score, why, names, me, target, winner) {
+  const [a, b] = score, w = winner !== undefined && winner !== null ? winner : a > b ? 0 : b > a ? 1 : -1;
   let head = w < 0 ? `IT'S A TIE ${a}–${b}` : `${esc(names[w]).toUpperCase()} WINS ${Math.max(a, b)}–${Math.min(a, b)}`;
   if (me !== undefined && w >= 0) head = w === me ? `YOU WIN ${Math.max(a, b)}–${Math.min(a, b)}!` : `${esc(names[w]).toUpperCase()} WINS ${Math.max(a, b)}–${Math.min(a, b)}`;
   const sub = { ten: `${w >= 0 ? esc(names[w]) : "Someone"} reached ${target || 10} points.`, siege: "A siege couldn't be finished, so the game ended. Most points wins.",
-    out: "A player ran out of cards, so the game ended. Most points wins.", teacher: "Your teacher ended this game." }[why] || "";
+    out: "A player ran out of cards, so the game ended. Most points wins.", teacher: "Your teacher ended this game.",
+    sudden: `Tied for first, so it went to sudden death. ${w >= 0 ? esc(names[w]) : ""} won it.` }[why] || "";
+  if (why === "sudden" && w >= 0) head = w === me ? `YOU WIN IN SUDDEN DEATH!` : `${esc(names[w]).toUpperCase()} WINS IN SUDDEN DEATH`;
   return [head, sub];
 }
 function logHTML(log, names) {
@@ -289,7 +291,7 @@ function targetOf(res) { // the player every battle involved (Melee alliance), o
 function battleLine(b, names) {
   const nm = i => `<b style="color:${acol(i)}">${esc(names[i])}</b>`;
   const kind = { upset: " (upset!)", underdog: " (underdog!)", trap: " (Booby Trap!)", siege: " (siege)", reinforcements: " (reinforcements)" }[b.k] || "";
-  const out = b.w === null ? "standoff" : b.p ? `${nm(b.w)} +${b.p}${kind}` : `${nm(b.w)} wins, but scores 0`;
+  const out = b.w === null ? "standoff" : b.p ? `${nm(b.w)} +${b.p}${kind}${b.bounty ? " (includes +1 bounty: beat the leader)" : ""}` : `${nm(b.w)} wins, but scores 0`;
   const pos = i => names[i] === "You" ? `<b style="color:${acol(i)}">Your</b>` : `${nm(i)}'s`;
   return `<div class="bl">${pos(b.i)} ${rank(b.ci)} vs ${pos(b.j)} ${rank(b.cj)}: ${out}${b.hold ? ` · ${nm(b.w === b.i ? b.j : b.i)} +${b.hold} (Naval Blockade)` : ""}</div>`;
 }
@@ -304,7 +306,8 @@ function scoreReasons(g) {
     if (b.w !== null && b.w !== undefined && b.p > 0) {
       const card = b.w === b.i ? b.ci : b.cj, normal = (r.mult || 1) === 1;
       // a special card is named only when its rule changed the points (Crown, Steamroller, Lightning Strike, Fanfare...)
-      add(b.w, WHY[b.k] || (b.k === "battle" && normal && b.p !== 1 && typeof card === "string" && SNAME[card] ? SNAME[card].toUpperCase() : ""));
+      add(b.w, WHY[b.k] || (b.k === "battle" && normal && b.p - (b.bounty || 0) !== 1 && typeof card === "string" && SNAME[card] ? SNAME[card].toUpperCase() : ""));
+      if (b.bounty) add(b.w, "BOUNTY");
     }
     if (b.thorns && b.li !== undefined) add(b.li, "THORNS");
     if (b.hold && b.li !== undefined) add(b.li, "NAVAL BLOCKADE");
@@ -329,14 +332,25 @@ function multiBanner(g, oneLine) {
 function meleeRoles(g) {
   if (!g || g.n < 3 || g.ffa || !g.res || !["result", "repair", "over"].includes(g.phase)) return null;
   const b = g.res.battles || []; if (!b.length) return null;
-  return { target: b.length > 1 ? targetOf(g.res) : -1 };
+  const inPlay = i => !g.sd || g.sd.includes(i);
+  const T = g.res.targets || (b.length > 1 && targetOf(g.res) >= 0 ? [targetOf(g.res)] : []);
+  const allies = g.names.map((_, i) => i).filter(i => !T.includes(i) && inPlay(i));
+  return { target: T.length === 1 ? T[0] : -1, targets: T, allies, lone: T.length > 1 && allies.length === 1 ? allies[0] : -1 };
 }
 // a plain-words line for the middle of the table: "Jordan is the target. Your allies: Maya, Ava"
 function rolesLine(g, me) {
+  if (g && g.sd && g.phase !== "over") { const nm2 = i => `<b style="color:${acol(i)}">${i === me ? "You" : esc(g.names[i])}</b>`;
+    const R0 = meleeRoles(g), extra = g.sd.length > 2 && R0 && R0.targets && R0.targets.length ? ` ${R0.targets.map(nm2).join(" and ")} ${R0.targets.length > 1 ? "were targets" : (R0.targets[0] === me ? "were" : "was") + " the target"}.` : "";
+    return `<div class="roleline tgt">⚡ <b>Sudden death:</b> ${g.sd.map(nm2).join(" vs ")}. Tied for first: fresh hands, one more round. Whoever scores less is out.${extra}</div>`; }
   if (g && g.ffa && g.res && ["result", "repair", "over"].includes(g.phase)) return `<div class="roleline open">⚔ <b>Free-for-all:</b> every card battled every other card.</div>`;
   const R = meleeRoles(g); if (!R) return "";
   const nm = i => `<b style="color:${acol(i)}">${i === me ? "You" : esc(g.names[i])}</b>`;
-  if (R.target < 0) return `<div class="roleline open">⚔ <b>No alliance this round.</b> Two or more players tied for the lowest card, so every card battled every other card.</div>`;
+  if (R.targets.length > 1) {
+    const list = a => a.length < 3 ? a.join(" and ") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+    const tg = list(R.targets.map(nm)), al = list(R.allies.map(nm)), both = R.targets.length === 2 ? "both" : "all";
+    return `<div class="roleline tgt">🎯 ${tg} tied for the lowest card, so ${R.targets.includes(me) ? `you're ${both} targets` : `they're ${both} targets`}. ${R.lone >= 0 ? `🐺 ${nm(R.lone)} ${R.lone === me ? "are" : "is"} the <b>Lone Wolf</b> and battled every target.` : `🤝 ${al} battled each target.`}</div>`;
+  }
+  if (R.target < 0) return "";
   const allies = g.names.map((_, i) => i).filter(i => i !== R.target);
   if (R.target === me) return `<div class="roleline tgt">🎯 <b>You were the target</b> (lowest card). ${allies.map(nm).join(", ")} all battled you.</div>`;
   const mates = allies.filter(i => i !== me);
@@ -364,11 +378,13 @@ function multiLogHTML(log, names) {
   }).join("");
 }
 function multiFinal(g, me) {
-  const top = Math.max(...g.score), W = g.score.map((x, i) => x === top ? i : -1).filter(i => i >= 0);
-  const head = W.length > 1 ? `TIE AT THE TOP: ${W.map(i => esc(g.names[i]).toUpperCase()).join(" & ")}` : W[0] === me ? `YOU WIN WITH ${top}!` : `${esc(g.names[W[0]]).toUpperCase()} WINS WITH ${top}`;
+  const top = Math.max(...g.score), sdw = g.final && g.final.winner !== undefined ? g.final.winner : null;
+  const W = sdw !== null ? [sdw] : g.score.map((x, i) => x === top ? i : -1).filter(i => i >= 0);
+  const head = sdw !== null ? (sdw === me ? "YOU WIN IN SUDDEN DEATH!" : `${esc(g.names[sdw]).toUpperCase()} WINS IN SUDDEN DEATH`) : W.length > 1 ? `TIE AT THE TOP: ${W.map(i => esc(g.names[i]).toUpperCase()).join(" & ")}` : W[0] === me ? `YOU WIN WITH ${top}!` : `${esc(g.names[W[0]]).toUpperCase()} WINS WITH ${top}`;
   const why = g.final && g.final.why;
   const sub = { ten: `${W.length === 1 ? esc(g.names[W[0]]) : "Someone"} reached ${g.target} points.`, siege: "A siege couldn't be finished, so the game ended. Most points wins.",
-    out: "A player ran out of cards, so the game ended. Most points wins.", teacher: "Your teacher ended this game." }[why] || "";
+    out: "A player ran out of cards, so the game ended. Most points wins.", teacher: "Your teacher ended this game.",
+    sudden: `Tied for first at ${top}, so the tied players played sudden death.` }[why] || "";
   return [head, sub + " Final score: " + g.names.map((n, i) => `${esc(n)} ${g.score[i]}`).join(", ") + "."];
 }
 // army choosing screen. me = this player's seat, or -1 for the teacher
@@ -413,10 +429,14 @@ function multiBoardHTML(g, opts = {}) {
       : i === me ? "" : (g.oppHands ? (g.oppHands[i] || []).map(c => cardImg(cardSrc(i, c), "xs")).join("") : Array(g.handN[i] || 0).fill(0).map(() => cardImg(backSrc(i), "xs")).join(""));
     const fd = g.fd && g.fd[i] && !["result", "over"].includes(g.phase) ? `<div class="meta">+${g.fd[i]} FACE DOWN</div>` : "";
     const acting = (g.acting || []).includes(i);
-    const role = roles ? (roles.target === i ? `<div class="role tgt">🎯 ${i === me ? "YOU ARE THE TARGET" : "TARGET"}</div>`
-      : roles.target >= 0 ? `<div class="role ally">🤝 ${i === me ? "YOU: ALLY" : me >= 0 && roles.target === me ? "ATTACKING YOU" : "ALLY"}</div>`
-      : `<div class="role open">⚔ EVERYONE BATTLES</div>`) : "";
-    return `<div class="seat ${i === me ? "me" : ""} ${roles && roles.target === i ? "is-tgt" : roles && roles.target >= 0 ? "is-ally" : ""}" style="--ac:${acol(i)}">${role}<div class="sh"><div><div class="snm">${esc(g.names[i]).toUpperCase()}${i === me ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div></div>
+    const out = g.sd && !g.sd.includes(i) && g.phase !== "over";
+    const isT = roles && roles.targets && roles.targets.includes(i), isA = roles && roles.allies && roles.allies.includes(i);
+    const role = out ? `<div class="role open">${i === me ? "YOU'RE OUT: SUDDEN DEATH" : "WATCHING THE SUDDEN DEATH"}</div>`
+      : roles && (isT || isA) ? (isT ? `<div class="role tgt">🎯 ${i === me ? "YOU ARE A TARGET" : "TARGET"}</div>`
+      : roles.lone === i ? `<div class="role ally">🐺 ${i === me ? "YOU: LONE WOLF" : "LONE WOLF"}</div>`
+      : `<div class="role ally">🤝 ${i === me ? "YOU: ALLY" : me >= 0 && roles.targets.includes(me) ? "ATTACKING YOU" : "ALLY"}</div>`) : "";
+    if (out) slot = `<div class="mslot">sitting out</div>`;
+    return `<div class="seat ${i === me ? "me" : ""} ${isT ? "is-tgt" : isA ? "is-ally" : ""}" style="--ac:${acol(i)}">${role}<div class="sh"><div><div class="snm">${esc(g.names[i]).toUpperCase()}${i === me ? ' <span class="you">YOU</span>' : ""}</div><div class="arm">${aname(i).toUpperCase()} ARMY</div></div>
       <div class="stag"><span>${g.score[i]}</span><small>/${g.target}</small></div></div><div class="meter"><div style="width:${Math.min(100, g.score[i] * 100 / g.target)}%;background:${acol(i)}"></div></div>
       <div class="splay">${slot}</div>${fd}${acting ? `<div class="acting">${ACTING[g.actKinds && g.actKinds[i]] || (g.phase === "call" ? ACTING.call : "Choosing…")}</div>` : ""}
       <div class="shand">${hand}</div><div class="counts"><span>Deck <b>${g.deckN[i] ?? 22}</b></span><span>Discard <b>${g.discardN[i] ?? 0}</b></span></div></div>`;

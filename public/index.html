@@ -230,7 +230,7 @@ function howHTML() {
     <div class="surp">${img(3)}<span>A <b>Sniper</b> beats the Colonel or Captain.</span></div>
     <div class="surp">${img(4)}<span>A <b>Corporal</b> that wins scores 2 (the underdog).</span></div>
     <p><b>Same card on both sides?</b> That's a <b>siege</b>. Each side puts 2 cards face down and plays again. The winner scores 2 points, or 3 if it ties again.</p>
-    <p><b>Melee (3 or 4 players):</b> everyone plays a card at once. The lowest card on the table is the <b>target</b>, and every other player battles it. Everyone holds 4 cards. First to 12 points (14 with 4 players) wins.</p>
+    <p><b>Melee (3 or 4 players):</b> everyone plays a card at once. The lowest card on the table is the <b>target</b>, and every other player battles it. Tied for lowest? Every tied card is a target, and each ally battles each target. Beat the leader for a <b>+1 bounty</b>. Everyone holds 4 cards. First to 14 points (16 with 4 players) wins. Tied for first at the end? Sudden death.</p>
     <p><b>Special Forces:</b> each army has two gold special cards with a power printed on them, and everyone holds 4 cards. <b>Elite Forces</b> (silver specials), <b>Allied Forces</b> (camo specials) and <b>Covert Forces</b> (digital camo specials) each add 8 more armies, and you can mix any of them. Some specials ask you to make a choice: a box pops up when it's your turn to decide. Hover over a card (or press and hold it on a phone) to read it.</p>
     <p class="muted">Not sure who wins? Click <b>Who beats who</b> any time.</p>
   </div></div>`;
@@ -514,7 +514,7 @@ function renderGame(g, extra) {
   if (choosing) mid = `<div class="prompt">${picked(me) ? `Waiting for ${esc(names[opp])}…` : tag + (g.level ? "Choose your attack card." : "Choose a card from your hand.")}</div>`;
   if (g.phase === "siege-reveal") { const [h, s] = tieText(g.tie); mid = `<div class="banner">${h}</div><div class="sub">${s}</div>`; }
   if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="nextin" id="nextIn">${nextInText()}</div>${nextBtnHTML(g)}` : "");
-  if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
+  if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target, g.final && g.final.winner); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   const sides = me === 0 ? [0, 1] : [0, 1]; // Cobalt always on the left
   app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel board" style="--c0:${acol(0)};--c1:${acol(1)}"><div class="side" id="side0">${side(0)}</div>
     <div id="center"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="duel">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>${mid}</div>
@@ -572,7 +572,7 @@ function rulesHTML(me) {
       <div class="rbox"><h3>POINTS</h3><ul>
         <li><b>1</b> for a normal win</li><li><b>2</b> for an upset</li><li><b>2</b> for a winning Corporal (underdog)</li>
         <li><b>2</b> for winning a siege (same rank played), <b>3</b> for reinforcements (tied again)</li><li>First to <b>${(state && state.target) || 10}</b> wins</li></ul>
-        ${state && state.multi && state.n > 2 ? `<h3 style="margin-top:12px">MELEE</h3><ul><li>The lowest card on the table is the <b>target</b>. Everyone else battles it, and allies don't battle each other.</li><li>Two cards tie for lowest? No alliance: every card battles every other card.</li><li>A siege only happens when <b>everyone</b> plays the same rank. Points are doubled, or tripled for reinforcements.</li></ul>` : ""}
+        ${state && state.multi && state.n > 2 ? `<h3 style="margin-top:12px">MELEE</h3><ul><li>The lowest card on the table is the <b>target</b>. Everyone else battles it, and allies don't battle each other.</li><li>Two or more cards tie for lowest? They're all targets. Each ally battles each target. One ally left? That's the <b>Lone Wolf</b>.</li><li><b>Bounty:</b> each battle you win against the leader (most points; ties count) scores 1 extra point. Never doubled in a siege.</li><li>A siege only happens when <b>everyone</b> plays the same rank. Points are doubled, or tripled for reinforcements.</li></ul>` : ""}
         <h3 style="margin-top:12px">CHECK A MATCHUP</h3>
         <div class="check"><select id="chkA" aria-label="First card">${opts(chk[0])}</select><span>vs</span><select id="chkB" aria-label="Second card">${opts(chk[1])}</select></div>
         <div class="verdict" id="verdict">${verdict(chk[0], chk[1])}</div></div>

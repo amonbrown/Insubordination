@@ -469,7 +469,10 @@ export class Classroom extends DurableObject {
     const active = m.sids.filter(x => !gone(x)), out = shuffle(m.sids.filter(gone));
     let order;
     if (m.force) { order = [m.force, ...shuffle(active.filter(x => x !== m.force)).sort((x, y) => pts(y) - pts(x))]; m.note = "advanced"; }
-    else {
+    else if (g.final && g.final.winner !== undefined && g.final.winner !== null && active.includes(g.sids[g.final.winner])) { // won in sudden death
+      const ws = g.sids[g.final.winner];
+      order = [ws, ...shuffle(active.filter(x => x !== ws)).sort((x, y) => pts(y) - pts(x))];
+    } else {
       order = shuffle(active.slice()).sort((x, y) => pts(y) - pts(x)); // ties below 1st place are broken at random
       const top = order.length ? pts(order[0]) : 0;
       if (order.length > 1 && pts(order[1]) === top && g.final && g.final.why !== "teacher") { m.force = null; m.note = "tie"; this.startMatch(m); return; } // tied for 1st: play it again

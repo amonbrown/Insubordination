@@ -50,7 +50,7 @@ export const SNAME = { FLAG: "Flagship", HOLD: "Naval Blockade", VINES: "Vines",
   NIGHTWATCH: "Night Watch", SENTRY: "Sentry Post", SHATTER: "Shatter", CUTTHROAT: "Cutthroat", BATTLEPLAN: "Battle Plan", COUNCIL: "Overrule", BRAVERY: "Bravery", PROMOTION: "Promotion" };
 const N = { 1: "Saboteur", 2: "Spy", 3: "Sniper", 4: "Corporal", 5: "Sergeant", 6: "Lieutenant", 7: "Captain", 8: "Colonel", 9: "General", 10: "Marshal", 11: "Commander" };
 export const cname = c => typeof c === "string" ? SNAME[c] || c : N[c] || "?";
-export const TARGET = { 2: 10, 3: 12, 4: 14, 5: 26, 6: 32, 7: 38, 8: 44 };
+export const TARGET = { 2: 10, 3: 14, 4: 16, 5: 26, 6: 32, 7: 38, 8: 44 }; // Melee goals went up by 2 with the bounty (Dec 2026)
 export const MAX_PLAYERS = 8; // 5 to 8 players: free-for-all (no target), every card battles every other card
 
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -94,24 +94,31 @@ function freshTable(n) { return { level: 0, plays: Array(n).fill(null), need: Ar
 
 // hand size: 3 cards in the original 2-player base game (Cobalt vs Jade), 4 in Melee, Special Forces and Elite Forces
 export function handSize(g) { return normGame(g.game || (g.sf ? "sf" : "base")) === "base" && g.n === 2 ? 3 : 4; }
+const inPlay = (g, i) => !g.sd || g.sd.includes(i);
 export function startRound(g) {
   if (g.phase === "over") return;
+  if (g.sdNew) { // sudden death starts: each tied player shuffles hand, deck and discard pile together
+    g.sdNew = false;
+    for (const i of g.sd) { g.decks[i] = shuffle(g.decks[i].concat(g.hands[i], g.disc[i])); g.hands[i] = []; g.disc[i] = []; g.fx[i] = { extra: 0, bonus: 0, wing: false, repair: false }; g.intel[i] = null; }
+  }
   for (const x of g.fx) if (x.ice) { x.bonus = Math.max(x.bonus || 0, x.ice); x.ice = 0; }
   g.cease = !!g.ceaseNext; g.ceaseNext = false;
   for (const x of g.fx) { x.sentryNow = !!x.sentry; x.sentry = false; x.promoNow = !!x.promo; x.promo = false; }
   for (let i = 0; i < g.n; i++) {
+    if (!inPlay(g, i)) continue;
     const cap = (g.fx[i].cap3 ? 3 : handSize(g)) + (g.fx[i].extra || 0); g.fx[i].extra = 0;
     while (g.hands[i].length < cap && g.decks[i].length) g.hands[i].push(g.decks[i].pop());
   }
   if (g.maxRounds && g.round >= g.maxRounds) { endMulti(g, "rounds"); return; }
-  if (g.hands.some(h => h.length === 0)) { endMulti(g, "out"); return; }
+  if (g.hands.some((h, i) => inPlay(g, i) && h.length === 0)) { endMulti(g, "out"); if (g.sdNew) startRound(g); return; }
   g.round++; g.t = freshTable(g.n); g.phase = "choose";
+  for (let i = 0; i < g.n; i++) if (!inPlay(g, i)) { g.t.need[i] = 0; g.t.plays[i] = []; } // sitting out this sudden death
   for (let i = 0; i < g.n; i++) { // Reveille: the players it beat reveal first this round
     const r = g.fx[i].rev; g.fx[i].rev = null;
     if (r && r.length) g.t.first[i] = [...new Set(r.filter(j => j !== i))];
   }
   for (let i = 0; i < g.n; i++) {
-    if (g.fx[i].wing && g.hands[i].length >= 2) { g.t.need[i] = 2; g.t.wingRound = true; }
+    if (g.fx[i].wing && inPlay(g, i) && g.hands[i].length >= 2) { g.t.need[i] = 2; g.t.wingRound = true; }
     g.fx[i].wing = false;
   }
 }
@@ -190,14 +197,18 @@ function compare(a, b, melee) {
 function score(g, fs, mult) {
   const n = g.n, melee = n > 2, gains = Array(n).fill(0), battles = [], won = new Set();
   FLAT = !!g.flat;
-  const lead = fs.map(l => Math.max(...l.map(f => f.tgt !== undefined ? f.tgt : f.rank)));
+  const lead = fs.map(l => l.length ? Math.max(...l.map(f => f.tgt !== undefined ? f.tgt : f.rank)) : Infinity); // Infinity: sitting out (sudden death)
+  let targets = null;
   let pairs = [];
   if (n === 2) pairs = [[0, 1]];
   else if (g.ffa) { for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) pairs.push([i, j]); }
   else {
     let lead2 = lead.slice(); if (false) fs.forEach((l, x) => { if (l.some(f => has(f, "council"))) lead2[x] = 99; });
     const low = Math.min(...lead2), L = lead2.filter(x => x === low).length === 1 ? lead2.indexOf(low) : -1;
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (L < 0 || i === L || j === L) pairs.push([i, j]);
+    // every card tied for the lowest is a target; each ally battles each target (targets don't battle each other, allies don't either)
+    const T = L >= 0 ? [L] : lead2.map((x, i) => x === low ? i : -1).filter(i => i >= 0);
+    targets = T;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (T.includes(i) !== T.includes(j)) pairs.push([i, j]);
     if (!false) for (let i = 0; i < n; i++) if (fs[i].some(f => has(f, "council"))) { // Overrule: pick the target that helps you most
       let bestT = L, bv = -99;
       const pickT = g.t && g.t.dec && g.t.dec.council ? g.t.dec.council[i] : undefined;
@@ -206,16 +217,20 @@ function score(g, fs, mult) {
         for (let x = 0; x < n; x++) if (x !== T) for (const a of fs[x]) for (const b of fs[T]) { const [w, p] = compare(a, b, true); const gx = w === 0 ? p : 0, gT = w === 1 ? p : 0; if (x === i) v += gx; else v -= gx / 2; if (x === i) v -= gT; }
         if (v > bv) { bv = v; bestT = T; } }
       pairs = []; for (let x = 0; x < n; x++) if (x !== bestT) pairs.push(x < bestT ? [x, bestT] : [bestT, x]);
+      targets = [bestT];
       break;
     }
-    if (L >= 0) for (let i = 0; i < n; i++) if (i !== L && fs[i].some(f => has(f, "flank"))) {
-      let best = L, bv = -9;
+    for (let i = 0; i < n; i++) if (targets && targets.length && !targets.includes(i) && fs[i].some(f => has(f, "flank"))) { // Flanking Ride: battles one player you pick, instead of the target(s)
+      let best = targets[0], bv = -9;
       const pickJ = g.t && g.t.dec && g.t.dec.flank ? g.t.dec.flank[i] : undefined;
       if (pickJ !== undefined) best = pickJ;
       else for (let j = 0; j < n; j++) if (j !== i) { let v = 0; for (const a of fs[i]) for (const b of fs[j]) { const [w, p] = compare(a, b, true); v += w === 0 ? p : w === 1 ? -p : 0; } if (v > bv) { bv = v; best = j; } }
-      pairs = pairs.filter(([x, y]) => !((x === i && y === L) || (x === L && y === i))); pairs.push(i < best ? [i, best] : [best, i]);
+      pairs = pairs.filter(([x, y]) => !((x === i && targets.includes(y)) || (y === i && targets.includes(x)))); pairs.push(i < best ? [i, best] : [best, i]);
     }
   }
+  if (g.sd) pairs = pairs.filter(([i, j]) => g.sd.includes(i) && g.sd.includes(j)); // sudden death: only the tied players battle
+  // the bounty (Melee): each battle won against the leader (most points; ties count) scores 1 extra. Not in a free-for-all or sudden death
+  const top = Math.max(...g.score), leaders = new Set(melee && !g.ffa && !g.sd && top > 0 ? g.score.map((x, i) => x === top ? i : -1).filter(i => i >= 0) : []);
   const once = new Set(); // Battle Royale: Thorns and Mirage pay out once a round, not once per battle
   const off = f => g.ffa && (has(f, "sand") || has(f, "truce") || has(f, "scorched")); // Battle Royale: these cards sit the round out
   for (const [i, j] of pairs) for (const a of fs[i]) for (const b of fs[j]) {
@@ -230,10 +245,11 @@ function score(g, fs, mult) {
       rec.wf = wf; rec.lf = lf; rec.wi = wi; rec.li = li;
       if (has(wf, "raid")) { gains[li] -= mult; rec.raid = mult; p = 0; }
       rec.p = p * mult; gains[wi] += p * mult; won.add(wi);
+      if (leaders.has(li) && p > 0) { gains[wi] += 1; rec.p += 1; rec.bounty = 1; }
     }
     battles.push(rec);
   }
-  return { gains, battles, won, lead };
+  return { gains, battles, won, lead, targets };
 }
 
 // ---------- the reveal ----------
@@ -472,7 +488,7 @@ function battle(g, st) {
     for (const p of ["shatter", "backdraft"]) if (has(b.lf, p)) keep(b.lf, p, b, b.wf.rank);
   }
   const hit = (f, p, b) => has(f, p) && (!g.ffa || (best.get(f) && best.get(f)[p] && best.get(f)[p].b === b));
-  t.res = { k: melee && t.level ? (t.level === 1 ? "siege" : "reinforcements") : "round", gains, battles: r.battles, notes: t.notes, mult };
+  t.res = { k: melee && t.level ? (t.level === 1 ? "siege" : "reinforcements") : "round", gains, battles: r.battles, notes: t.notes, mult, targets: melee && !g.ffa ? r.targets : null };
   // 7. after the battle: new-army powers that act on the player each card beat
   const upl = {};
   if (!(n === 2 && t.level > 0 && gains.every(x => x === 0))) for (const b of r.battles) {
@@ -523,7 +539,7 @@ function battle(g, st) {
 function finishRound(g, st) {
   const t = g.t;
   for (let i = 0; i < g.n; i++) {
-    g.score[i] = Math.max(0, g.score[i] + t.res.gains[i]);
+    if (!g.sd) g.score[i] = Math.max(0, g.score[i] + t.res.gains[i]);
     for (const c of t.pot[i]) { if (c === "HIBERNATE") g.decks[i].splice(Math.floor(Math.random() * (g.decks[i].length + 1)), 0, c); else g.disc[i].push(c); }
     t.pot[i] = [];
   }
@@ -532,6 +548,13 @@ function finishRound(g, st) {
   if (g.log.length > 30) g.log.length = 30;
   if (g.phase === "over") return;
   g.phase = "result";
+  if (g.sd) { // sudden death: anyone who scores less is out; one player left wins
+    const best = Math.max(...g.sd.map(i => t.res.gains[i])), left = g.sd.filter(i => t.res.gains[i] === best);
+    const outNow = g.sd.filter(i => !left.includes(i));
+    if (left.length === 1) { t.res.notes.push(`${g.names[left[0]]} wins the sudden death!`); g.phase = "over"; g.final = { why: "sudden", winner: left[0], from: g.sdWhy }; g.endedAt = Date.now(); return; }
+    t.res.notes.push(`Sudden death: still tied${outNow.length ? ` (${outNow.map(i => g.names[i]).join(" and ")} ${outNow.length > 1 ? "are" : "is"} out)` : ""}. ${left.map(i => g.names[i]).join(" and ")} play again.`);
+    g.sd = left; return;
+  }
   if (Math.max(...g.score) >= g.target) endMulti(g, "ten");
 }
 export function toSiege(g) {
@@ -634,10 +657,17 @@ export function doAct(g, i, v, st) {
 }
 export function endMulti(g, why) {
   if (g.phase === "over") return;
+  // tied for first (Melee, or a 2-player game with expansion armies)? Sudden death between the tied players instead
+  const top = Math.max(...g.score), tied = g.score.map((x, i) => x === top ? i : -1).filter(i => i >= 0);
+  if (tied.length > 1 && !g.ffa && !g.maxRounds && !g.sd && why !== "teacher") {
+    g.sd = tied; g.sdNew = true; g.sdWhy = why;
+    if (g.t && g.t.res && g.t.res.notes) g.t.res.notes.push(`Tied for first! Sudden death: ${tied.map(i => g.names[i]).join(" vs ")}. Fresh hands, one more round.`);
+    return;
+  }
   g.phase = "over"; g.final = { why }; g.endedAt = Date.now();
 }
 // the single winner, or -1 for a tie at the top
-export function winnerOfMulti(g) { const top = Math.max(...g.score), w = g.score.filter(x => x === top).length === 1 ? g.score.indexOf(top) : -1; return w; }
+export function winnerOfMulti(g) { if (g.final && g.final.winner !== undefined) return g.final.winner; const top = Math.max(...g.score), w = g.score.filter(x => x === top).length === 1 ? g.score.indexOf(top) : -1; return w; }
 
 function counts(deck) { const c = {}; for (const x of deck) c[x] = (c[x] || 0) + 1; return c; }
 const SHOWN = ["result", "siege-reveal", "call", "decide", "repair"];
@@ -648,7 +678,7 @@ export function viewMulti(g, i, opts = {}) {
   const first = (g.phase === "choose" && t.first) || {};
   const early = {}; for (const j of first[i] || []) if (done(g, j)) early[j] = t.plays[j]; // Reveille: cards revealed to me first
   const revealTo = Object.keys(first).map(Number).filter(h => first[h].includes(i));
-  return { multi: true, ffa: !!g.ffa, maxRounds: g.maxRounds || 0, id: g.id, me: i, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, early, waitOn: waitingOn(g, i), revealTo, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
+  return { multi: true, ffa: !!g.ffa, sd: g.sd || null, maxRounds: g.maxRounds || 0, id: g.id, me: i, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, early, waitOn: waitingOn(g, i), revealTo, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.disc.map(d => d.length), hand: (g.hands[i] || []).slice(), handN: g.hands.map(h => (h || []).length),
     level: t.level, need: t.need, picked: t.plays.map((p, k) => !!p && p.length >= t.need[k]), myPlay: t.plays[i], plays: shown ? t.plays : null,
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 12),
@@ -660,7 +690,7 @@ export function viewMulti(g, i, opts = {}) {
 }
 export function teacherMulti(g) {
   const t = g.t || freshTable(g.n);
-  return { multi: true, ffa: !!g.ffa, id: g.id, sids: g.sids, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
+  return { multi: true, ffa: !!g.ffa, sd: g.sd || null, id: g.id, sids: g.sids, n: g.n, game: g.game || (g.sf ? "sf" : "base"), sf: g.sf, names: g.names, armies: g.armies, pool: g.pool, score: g.score, target: g.target, round: g.round, phase: g.phase,
     deckN: g.decks.map(d => d.length), discardN: g.disc.map(d => d.length), hands: g.hands, level: t.level, need: t.need, plays: t.plays, picked: t.plays.map((p, k) => !!p && p.length >= t.need[k]),
     fd: t.fd, res: t.res, tie: t.tie, final: g.final, log: g.log.slice(0, 8), acting: t.act ? Object.keys(t.act).map(Number) : [], actKinds: t.act ? Object.fromEntries(Object.entries(t.act).map(([k, v]) => [k, v.kind])) : {}, called: t.called || null,
     startedAt: g.startedAt, endedAt: g.endedAt };

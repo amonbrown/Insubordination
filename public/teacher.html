@@ -196,7 +196,7 @@ function gameCard(g) {
   if (g.phase === "choose" || g.phase === "siege") status = `${g.phase === "siege" ? (g.level === 1 ? "Siege · " : "Reinforcements · ") : ""}Waiting on ${[0, 1].filter(i => !g.plays[i]).map(i => esc(n[i])).join(" & ")}`;
   if (g.phase === "siege-reveal") status = tieText(g.tie)[0] + " " + `Both played a ${rank(g.tie && g.tie.rank)}.`;
   if ((g.phase === "result" || g.phase === "over") && g.res) status = resBanner(g.res, n) + " · " + resSub(g.res);
-  if (g.phase === "over") status = `Finished · ${finalText(g.score, g.final && g.final.why, n)[0]}`;
+  if (g.phase === "over") status = `Finished · ${finalText(g.score, g.final && g.final.why, n, undefined, undefined, g.final && g.final.winner)[0]}`;
   const hot = g.res && ["upset", "underdog", "siege", "reinforcements"].includes(g.res.k) && g.phase !== "choose";
   return `<div class="game ${g.phase === "over" ? "over" : ""}" data-watch="${esc(g.id)}" title="Click to watch full screen">
     <div class="gh"><div><div class="vsline"><b style="color:${acol(0)}">${esc(n[0])}</b> vs <b style="color:${acol(1)}">${esc(n[1])}</b></div><div class="meta">${g.tm ? "TOURNAMENT · " : ""}${g.target !== 10 ? "TO " + g.target + " · " : ""}ROUND ${g.round} · DECKS ${g.deckN[0]}/${g.deckN[1]}</div></div>
@@ -251,7 +251,7 @@ function watchHTML(S) {
   }
   if (g.phase === "siege-reveal") { const [h, sub] = tieText(g.tie); mid = `<div class="banner">${h}</div><div class="sub">${sub}</div>`; }
   if ((g.phase === "result" || g.phase === "over") && g.res) mid = `<div class="banner">${resBanner(g.res, n)}</div><div class="sub">${resSub(g.res)}</div>`;
-  if (g.phase === "over") { const [h, sub] = finalText(g.score, g.final && g.final.why, n, undefined, g.target); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${sub}</div>`; }
+  if (g.phase === "over") { const [h, sub] = finalText(g.score, g.final && g.final.why, n, undefined, g.target, g.final && g.final.winner); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${sub}</div>`; }
   const T = S.tour, tm = g.tm && T && T.matches[g.tm], grp = tm && T.groups[tm.group];
   const sub = [g.tm ? `TOURNAMENT${grp ? " · FOR " + placeLabel(grp.lo, grp.hi).toUpperCase() : ""}` : "", `FIRST TO ${g.target}`].filter(Boolean).join(" · ");
   return `<div class="wov" id="wov"><div class="wtop"><div><div class="t"><span style="color:${acol(0)};text-shadow:0 0 1px #fff">${esc(n[0])}</span> vs <span style="color:${acol(1)};text-shadow:0 0 1px #fff">${esc(n[1])}</span></div><div class="m">${sub}</div></div>
@@ -292,7 +292,7 @@ function tourRoundsJS(n, size) {
   }
   return 1 + Math.max(...sizes.map(k => tourRoundsJS(k, size)));
 }
-const GOALS = { 3: 12, 4: 14, 5: 26, 6: 32, 7: 38, 8: 44 }; // points to win when a 2-player game goes to 10
+const GOALS = { 3: 14, 4: 16, 5: 26, 6: 32, 7: 38, 8: 44 }; // points to win when a 2-player game goes to 10
 // computer fill: on, and allowed for this version (never the classic 2-player Base game)
 function fillOK(S) { return !(normGame(S.settings.game) === "base" && (S.settings.size || 2) === 2); }
 function fillOn(S) { return !S.guestRoom && !!(S.settings && S.settings.fill) && fillOK(S); }
