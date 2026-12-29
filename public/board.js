@@ -6,7 +6,6 @@ import * as AI from "./ai.js";
 
 const app = document.getElementById("app");
 const PASS_MS = 12 * 3600 * 1000;
-const EDITIONS = [["base", "Base game"], ["sf", "Special Forces"], ["ef", "Elite Forces"], ["af", "Allied Forces"], ["cf", "Covert Forces"]];
 let GAME = "sf", NP = 2;
 let g = null, view = null, timer = null, autoNext = null, playAsk = null, shown = {};
 
@@ -17,10 +16,16 @@ function setup() {
   clearTimeout(timer); clearTimeout(autoNext); g = null;
   app.innerHTML = `<div class="panel setup"><div class="kick2">BOARD VIEW · ALPHA TEST</div><h2>PLAY ON THE BOARD</h2>
     <p class="muted">A test of the game drawn like the printed board. You play the computer. Students and guests can't see this page.</p>
-    <label>Edition</label><select id="ed">${EDITIONS.map(([k, t]) => `<option value="${k}" ${k === GAME ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <label>Editions <span class="muted small" style="font-weight:400">· tick one, or several to mix them. None ticked = the Base game.</span></label>
+    <div class="expset">${EXPS.map(([k, t, d]) => `<label title="${esc(d)}"><input type="checkbox" data-exp="${k}" ${GAME.split("+").includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</div>
+    <div class="muted small" id="mixName"></div>
     <label>Players</label><select id="np">${[2, 3, 4].map(k => `<option value="${k}" ${k === NP ? "selected" : ""}>${k} players${k > 2 ? " · Melee (4-player side of the board)" : " · 2-player side of the board"}</option>`).join("")}</select>
     <p style="margin-top:20px"><button class="go" id="startB">Start ▸</button></p></div>`;
-  document.getElementById("startB").onclick = () => { GAME = document.getElementById("ed").value; NP = +document.getElementById("np").value; newGame(); };
+  const picked = () => normGame([...app.querySelectorAll("[data-exp]:checked")].map(x => x.dataset.exp).join("+"));
+  const nameIt = () => { const gm = picked(), n = +document.getElementById("np").value, pool = M.poolOf(gm).length;
+    document.getElementById("mixName").textContent = `${gameName(gm, n)} · ${pool} armies to choose from${gm === "base" ? " · no special cards" : gm.includes("+") ? " · mixed specials (see warwithstrategy.com/powers)" : ""}`; };
+  app.querySelectorAll("[data-exp]").forEach(x => x.onchange = nameIt); document.getElementById("np").onchange = nameIt; nameIt();
+  document.getElementById("startB").onclick = () => { GAME = picked(); NP = +document.getElementById("np").value; newGame(); };
 }
 function newGame() {
   clearTimeout(timer); clearTimeout(autoNext); shown = {}; playAsk = null;
