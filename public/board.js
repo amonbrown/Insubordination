@@ -99,7 +99,7 @@ function pile(i, n, label, face) {
 function edge(i, pos) {
   if (i === undefined) return `<div class="edge empty p-${pos}">Empty side (3 players)</div>`;
   const hand = view.handN ? view.handN[i] : 0;
-  const sp = pos === "bot" || pos === "top" || g.n === 2
+  const sp = g.n === 2
     ? pile(i, view.deckN[i], "DECK", backSrc(i)) + battleSpace(i) + nextSpace(i) + pile(i, view.discardN[i], "DISCARD", backSrc(i))
     : battleSpace(i) + pile(i, view.deckN[i], "DECK", backSrc(i)) + pile(i, view.discardN[i], "DISCARD", backSrc(i)) + nextSpace(i);
   return `<div class="edge p-${pos} ${i === 0 ? "me" : "opp"}" style="--ac:${acol(i)}">
@@ -182,11 +182,12 @@ function render() {
   if (!actHTML && playAsk && canPickNow) actHTML = playChoiceHTML(playAsk, view);
   if (!actHTML && g.phase === "decide") actHTML = `<div class="prompt" style="margin-top:8px">Waiting for the computer to decide…</div>`;
   const sp = g.hands[0].filter(c => typeof c === "string");
-  app.innerHTML = `${head}<div class="table"><div>${boardHTML()}
+  const narrow = matchMedia("(max-width:760px)").matches, ordersBox = `<section class="panel orders"><h2>ORDERS</h2>${orders}${actHTML}</section>`;
+  app.innerHTML = `${head}<div class="table"><div>${boardHTML()}${narrow ? `<div style="margin-top:12px">${ordersBox}</div>` : ""}
     <section class="panel tray"><div class="lbl">YOUR HAND${canPickNow ? " · TAP A CARD TO PLAY IT" : ""}</div>
       <div class="row">${g.hands[0].map(c => cardImg(cardSrc(0, c), canPickNow ? "pick" : "", canPickNow ? `data-c="${c}" title="Play the ${esc(rank(c))}"` : `title="${esc(rank(c))}"`)).join("") || '<i class="muted">empty</i>'}</div>
       ${sp.map(c => spHelp(c, view.ffa)).join("")}${intelHTML(view)}</section></div>
-    <div class="side"><section class="panel orders"><h2>ORDERS</h2>${orders}${actHTML}</section>
+    <div class="side">${narrow ? "" : ordersBox}
       <section class="panel log"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, g.names) || '<div class="muted">Battle reports appear here.</div>'}</section></div></div>`;
   app.querySelectorAll(".card.pick[data-c]").forEach(e => e.onclick = () => pick(/^\d+$/.test(e.dataset.c) ? +e.dataset.c : e.dataset.c));
   app.querySelectorAll("[data-act]").forEach(e => e.onclick = () => { const c = /^-?\d+$/.test(e.dataset.act) ? +e.dataset.act : e.dataset.act; act(() => M.doAct(g, 0, c, null)); });
@@ -198,6 +199,8 @@ function render() {
 }
 function bindAgain() { const b = document.getElementById("again"); if (b) b.onclick = () => { if (g.phase === "over" || g.phase === "army" || confirm("Start a new game?")) setup(); }; }
 
+let wasNarrow = matchMedia("(max-width:760px)").matches; // turning a phone or resizing moves the Orders panel
+addEventListener("resize", () => { const n = matchMedia("(max-width:760px)").matches; if (n !== wasNarrow) { wasNarrow = n; if (g && g.phase !== "army" && g.phase !== "brief") render(); } });
 if (passOK()) setup();
 else app.innerHTML = `<div class="panel locked"><div class="kick2">BOARD VIEW · ALPHA</div><h2 class="stencil" style="font-size:30px;color:var(--olv);margin:6px 0">TEACHER TEST PAGE</h2>
   <p>This test page opens from the teacher page. Log in there and click <b>⚗ Board view (alpha)</b>.</p></div>`;

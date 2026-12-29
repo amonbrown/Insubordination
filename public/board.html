@@ -58,7 +58,7 @@ main{padding:0 18px 24px}
 .battle .card.top{position:relative;z-index:1}
 .role{position:absolute;top:-11px;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:700;letter-spacing:.16em;padding:2px 7px;border-radius:4px;background:var(--cream);color:#1e2420}
 .role.t{background:#A32A23;color:#fff} .role.w{background:var(--gold);color:#1e2420} .role.o{background:#555;color:#ddd}
-.gain{position:absolute;top:-12px;right:-12px;z-index:4;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:20px;color:#1e2420;background:var(--gold2);border-radius:12px;padding:0 9px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.gain{position:absolute;bottom:-10px;right:-12px;z-index:4;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:20px;color:#1e2420;background:var(--gold2);border-radius:12px;padding:0 9px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
 .gain.zero{background:rgba(239,230,200,.25);color:var(--cream)}
 .chosen{opacity:.55;outline:2px solid var(--gold2);outline-offset:2px}
 .nexttxt{font-size:10px;line-height:1.25;text-align:center;color:var(--gold2);padding:4px}
@@ -86,7 +86,7 @@ main{padding:0 18px 24px}
 .four .c-corner{border:1px solid rgba(201,162,39,.35);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.4;color:rgba(239,230,200,.8)}
 .four .c-corner b{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;color:var(--gold2);display:block;margin-bottom:3px}
 .four .k1{grid-column:1;grid-row:1} .four .k2{grid-column:3;grid-row:1} .four .k3{grid-column:1;grid-row:3} .four .k4{grid-column:3;grid-row:3}
-.p-left .spaces,.p-right .spaces{flex-wrap:wrap}
+.four .spaces{flex-wrap:wrap}
 .centre .r{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.2em;color:var(--gold2)}
 .centre .bn{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.06em;color:var(--cream);margin-top:6px}
 .centre .rl{font-size:12.5px;margin-top:6px;color:var(--cream)}
@@ -106,6 +106,44 @@ main{padding:0 18px 24px}
 .tray .card{width:104px;height:146px}
 .tray .lbl{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:10.5px;letter-spacing:.18em;color:var(--dim);margin-bottom:8px}
 .tray .prompt{margin-bottom:8px}
+
+/* fit smaller screens: smaller cards, and the board stacks instead of spilling past its edge */
+.two .halves,.four>*{min-width:0}
+@media (max-width:1299px){
+  .four .battle{--w:96px;--h:134px} .four .small{--w:58px;--h:81px}
+  .four{grid-template-columns:1fr;gap:10px}
+  .four .p-top,.four .p-left,.four .p-right,.four .p-bot,.four .centre{grid-column:1;grid-row:auto}
+  .four .p-top{order:1} .four .p-left{order:2} .four .p-right{order:3} .four .centre{order:4;min-height:0} .four .p-bot{order:5}
+  .four .c-corner,.four .edge.empty{display:none}
+}
+@media (max-width:760px){
+  main{padding:0 10px 18px}
+  .bhead{margin:8px 0}
+  .felt{padding:10px}
+  .edge{padding:7px 6px 9px}
+  .ehd .nm{font-size:16px;padding:1px 9px 0 6px} .ehd .pts{font-size:19px}
+  .battle,.four .battle{--w:74px;--h:104px} .small,.four .small{--w:48px;--h:67px}
+  .spaces{gap:6px;flex-wrap:nowrap!important}
+  .sp .lab{font-size:7.5px;letter-spacing:.1em}
+  .slotx .ghost{font-size:7.5px;letter-spacing:.08em}
+  .gain{font-size:16px;bottom:-8px;right:-8px;padding:0 7px}
+  .role{font-size:8px;padding:1px 5px;letter-spacing:.1em}
+  .fdcards img{width:30px;height:42px}
+  /* 2 players: the command track becomes a row above the board */
+  .two{grid-template-columns:1fr;gap:10px}
+  .vtrack{flex-direction:row;gap:3px}
+  .vtrack .tc{flex:1;height:40px;padding:2px 0 0;justify-content:center;align-items:flex-start;font-size:15px}
+  .vtrack .tags{right:auto;left:50%;top:auto;bottom:2px;transform:translateX(-50%);flex-direction:row}
+  .vtrack .dog{width:12px;height:11px;font-size:7px;border-radius:2px 5px 5px 2px}
+  .trk{display:none}
+  .midline{min-height:34px;gap:8px;flex-wrap:wrap} .midline .bn{font-size:18px} .midline .r{font-size:9.5px}
+  .htrack{padding:6px;gap:3px;margin-top:12px}
+  .htrack .tc{height:40px;font-size:15px;padding:2px 4px}
+  .htrack .tc.goal small{display:none}
+  .htrack .logo b{font-size:9px} .htrack .logo span{display:none}
+  .htrack .tags{max-width:28px;right:2px;bottom:2px} .htrack .dog{width:12px;height:11px;font-size:7px}
+  .tray{padding:10px 12px;margin-top:12px} .tray .card{width:70px;height:98px} .tray .row{gap:6px}
+}
 </style></head><body>
 <header><div><div class="kick">TEACHER TEST</div><h1>INSUBORDINATION <span class="alpha">BOARD VIEW · ALPHA</span></h1></div></header>
 <main id="app"></main>
