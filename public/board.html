@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Insubordination · Board view (alpha)</title>
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css">
+<style>
+/* Board view (alpha): a test page for the teacher only, opened from the teacher page. Plays the computer on a board drawn like the printed one. */
+:root{--felt:#24301f;--felt2:#2c3a26;--gold:#c9a227;--gold2:#e2c25a;--cream:#efe6c8}
+main{padding:0 18px 24px}
+.alpha{display:inline-block;margin-left:10px;padding:2px 8px;border:1.5px dashed var(--gold);border-radius:6px;color:var(--gold2);font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;vertical-align:6px}
+.bhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.bhead .kick2{margin:0;color:var(--line)} .bhead b{font-size:16px;color:var(--paper)}
+.btn2{border:1.5px solid var(--line);background:transparent;color:var(--paper);border-radius:8px;padding:7px 14px;cursor:pointer}
+.setup{max-width:620px;margin:30px auto;padding:24px 28px}
+.setup h2{margin:0 0 6px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:32px;letter-spacing:.04em;color:var(--olv)}
+.setup label{display:block;margin:14px 0 4px;font-weight:700}
+.setup select{font-size:16px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:#fff;width:100%}
+.locked{max-width:520px;margin:60px auto;padding:28px;text-align:center}
+
+.table{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media (max-width:1150px){.table{grid-template-columns:1fr}}
+.side{display:flex;flex-direction:column;gap:14px}
+.orders,.log{padding:14px 16px}
+.orders h2,.log h2{margin:0 0 8px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:20px;letter-spacing:.05em;color:var(--olv)}
+.log{max-height:520px;overflow:auto}
+.orders .banner{font-size:19px;display:inline-block}
+.orders .detail{font-size:13.5px}
+
+/* the felt */
+.felt{position:relative;background:var(--felt);background-image:radial-gradient(ellipse at center,rgba(255,255,255,.05),transparent 70%),repeating-linear-gradient(0deg,rgba(0,0,0,.05) 0 1px,transparent 1px 4px);
+  border:3px solid var(--gold);outline:6px solid #1a2216;border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.45);padding:14px;color:var(--cream)}
+.felt::after{content:"";position:absolute;inset:6px;border:1px solid rgba(201,162,39,.45);border-radius:6px;pointer-events:none}
+.mono{font-family:'IBM Plex Mono',monospace;letter-spacing:.16em}
+.stencil{font-family:'Big Shoulders Stencil',Impact,sans-serif;letter-spacing:.05em}
+
+/* one player's edge of the board */
+.edge{position:relative;border:1.5px solid rgba(201,162,39,.7);border-radius:8px;padding:8px 10px 10px;background:rgba(0,0,0,.12)}
+.edge.empty{display:flex;align-items:center;justify-content:center;color:rgba(239,230,200,.35);font-size:13px;border-style:dashed}
+.ehd{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.ehd .nm{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:19px;letter-spacing:.05em;color:#fff;background:var(--ac);border:1.5px solid rgba(239,230,200,.75);border-radius:4px 12px 12px 4px;padding:1px 12px 0 8px;line-height:1.2;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.ehd .ar{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:var(--gold2)}
+.ehd .pts{margin-left:auto;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;color:var(--cream)}
+.ehd .pts small{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.14em;color:var(--gold2);margin-left:3px}
+.spaces{display:flex;gap:10px;align-items:flex-start;justify-content:center;flex-wrap:nowrap}
+.sp{display:flex;flex-direction:column;align-items:center;gap:4px}
+.sp .lab{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.18em;color:var(--gold2);opacity:.9}
+.slotx{position:relative;width:var(--w);height:var(--h);border:1.5px solid rgba(201,162,39,.75);border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.14)}
+.slotx.dot{border-style:dashed;border-color:var(--gold2)}
+.slotx .card{width:100%;height:100%;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.slotx .ghost{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.14em;color:rgba(239,230,200,.35);text-align:center;padding:4px}
+.stack .card{position:absolute;inset:0}
+.stack .card:nth-child(2){transform:translate(2px,-2px)} .stack .card:nth-child(3){transform:translate(4px,-4px)}
+.cnt{position:absolute;right:-6px;bottom:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--gold);color:#1e2420;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 5px;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.battle{--w:104px;--h:146px}
+.small{--w:62px;--h:87px}
+.fdcards{position:absolute;left:50%;top:-22px;transform:translateX(-50%);display:flex;gap:4px;z-index:0}
+.fdcards img{width:40px;height:56px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.battle .card.top{position:relative;z-index:1}
+.role{position:absolute;top:-11px;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:700;letter-spacing:.16em;padding:2px 7px;border-radius:4px;background:var(--cream);color:#1e2420}
+.role.t{background:#A32A23;color:#fff} .role.w{background:var(--gold);color:#1e2420} .role.o{background:#555;color:#ddd}
+.gain{position:absolute;top:-12px;right:-12px;z-index:4;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:20px;color:#1e2420;background:var(--gold2);border-radius:12px;padding:0 9px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.gain.zero{background:rgba(239,230,200,.25);color:var(--cream)}
+.chosen{opacity:.55;outline:2px solid var(--gold2);outline-offset:2px}
+.nexttxt{font-size:10px;line-height:1.25;text-align:center;color:var(--gold2);padding:4px}
+.deal{animation:deal .45s cubic-bezier(.2,.8,.3,1.2)}
+@keyframes deal{from{transform:translateY(-30px) rotate(-6deg) scale(.85);opacity:0}to{transform:none;opacity:1}}
+
+/* 2 players: the 2-player side, track along the left edge */
+.two{display:grid;grid-template-columns:74px minmax(0,1fr);gap:14px}
+.two .halves{display:grid;grid-template-rows:auto auto auto;gap:12px}
+.two .edge.opp{transform:none}
+.midline{display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px;border-top:1px dashed rgba(201,162,39,.5);border-bottom:1px dashed rgba(201,162,39,.5);padding:6px 0;text-align:center}
+.midline .r{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.2em;color:var(--gold2)}
+.midline .bn{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.06em;color:var(--cream)}
+.vtrack{display:flex;flex-direction:column-reverse;gap:4px}
+.vtrack .tc{position:relative;height:42px;border:1.5px solid rgba(201,162,39,.8);border-radius:6px;display:flex;align-items:center;justify-content:flex-start;padding-left:6px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:20px;color:var(--gold2)}
+.vtrack .tc.goal{background:linear-gradient(135deg,#c9a227,#f0d77a);color:#1e2420}
+.trk{font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.14em;color:var(--gold2);text-align:center;margin-top:4px}
+.tags{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}
+.dog{width:20px;height:13px;border-radius:3px 7px 7px 3px;background:var(--ac);border:1px solid rgba(255,255,255,.7);box-shadow:0 1px 3px rgba(0,0,0,.5);font-size:8px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;transition:all .4s}
+
+/* Melee: the 4-player side, one edge per player, the command track beside the board */
+.four{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto auto;gap:12px}
+.four .p-top{grid-column:2;grid-row:1} .four .p-left{grid-column:1;grid-row:2} .four .p-right{grid-column:3;grid-row:2} .four .p-bot{grid-column:2;grid-row:3}
+.four .centre{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px dashed rgba(201,162,39,.5);border-radius:8px;padding:10px;min-height:150px}
+.four .c-corner{border:1px solid rgba(201,162,39,.35);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.4;color:rgba(239,230,200,.8)}
+.four .c-corner b{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;color:var(--gold2);display:block;margin-bottom:3px}
+.four .k1{grid-column:1;grid-row:1} .four .k2{grid-column:3;grid-row:1} .four .k3{grid-column:1;grid-row:3} .four .k4{grid-column:3;grid-row:3}
+.p-left .spaces,.p-right .spaces{flex-wrap:wrap}
+.centre .r{font-family:'IBM Plex Mono',monospace;font-size:10.5px;letter-spacing:.2em;color:var(--gold2)}
+.centre .bn{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.06em;color:var(--cream);margin-top:6px}
+.centre .rl{font-size:12.5px;margin-top:6px;color:var(--cream)}
+.centre .rl b{color:var(--gold2)}
+.htrack{margin-top:16px;background:var(--felt);border:3px solid var(--gold);outline:6px solid #1a2216;border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(9,1fr);gap:6px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.htrack .tc{position:relative;height:56px;border:1.5px solid rgba(201,162,39,.85);border-radius:6px;padding:3px 6px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;color:var(--gold2)}
+.htrack .tc.goal{background:linear-gradient(135deg,#c9a227,#f0d77a);color:#1e2420}
+.htrack .tc.goal small{position:absolute;left:5px;bottom:3px;font-family:'IBM Plex Mono',monospace;font-size:7.5px;letter-spacing:.1em}
+.htrack .logo{display:flex;flex-direction:column;justify-content:center;padding:4px 6px;line-height:1}
+.htrack .logo b{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:15px;color:var(--cream)}
+.htrack .logo span{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.12em;color:var(--gold2);margin-top:3px}
+.htrack .tags{flex-direction:row;flex-wrap:wrap;right:4px;top:auto;bottom:4px;transform:none;max-width:46px;justify-content:flex-end}
+
+/* your hand, below the board */
+.tray{margin-top:16px;padding:14px 16px}
+.tray .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.tray .card{width:104px;height:146px}
+.tray .lbl{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:10.5px;letter-spacing:.18em;color:var(--dim);margin-bottom:8px}
+.tray .prompt{margin-bottom:8px}
+</style></head><body>
+<header><div><div class="kick">TEACHER TEST</div><h1>INSUBORDINATION <span class="alpha">BOARD VIEW · ALPHA</span></h1></div></header>
+<main id="app"></main>
+<script src="/common.js"></script>
+<script type="module" src="/board.js"></script>
+</body></html>

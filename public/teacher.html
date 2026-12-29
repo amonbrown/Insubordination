@@ -360,6 +360,7 @@ function tourPanel(S) {
 function render() {
   document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
   if (!snap) { app.innerHTML = `<div class="panel login"><p>Connecting to class ${esc(code.toUpperCase())}…</p></div>`; return; }
+  try { localStorage.setItem("insub-board-ok", String(Date.now())); } catch (e) {} // a 12-hour pass for the Board view (alpha) test page
   const S = snap, st = S.stats, students = S.students.slice().sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
   for (const s of [...sel]) if (!students.find(x => x.sid === s && !x.busy && !x.tour)) sel.delete(s);
   const gameOf = id => S.games.find(g => g.id === id);
@@ -391,7 +392,8 @@ function render() {
       <span class="muted small">${normGame(S.settings.game) === "base" ? ((S.settings.size || 2) > 4 ? "No special cards. 8 armies to choose from (the Special Forces armies, without their special cards)." : "No special cards. 4 armies to choose from.") : `${gameName(S.settings.game, 2)}: ${normGame(S.settings.game).split("+").length * 8} armies, each with 2 special cards.`} Applies to new games. Players choose their own army when a game starts.</span></div>
     <div style="display:flex;flex-direction:column;gap:10px"><label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>
     <label class="opt"><input type="checkbox" id="fillCpu" ${S.settings && S.settings.fill ? "checked" : ""}> 🤖 Fill empty seats with computer players<br><span class="muted small">${fillOK(S) ? `Short on students? Computers fill each game up to ${S.settings.size || 2} players.` : "Not for the 2-player Base game. Pick an expansion or 3+ players."}</span></label></div>`}
-    <a class="go alt" href="/classes.html" style="text-decoration:none">🗂 All classes</a><button class="go alt" id="leave">Switch class</button></section>
+    <a class="go alt" href="/classes.html" style="text-decoration:none">🗂 All classes</a><button class="go alt" id="leave">Switch class</button>
+    <a class="go alt" href="/board.html" target="_blank" rel="opener" style="text-decoration:none;border-style:dashed" title="A test of the game drawn like the printed board. Only you can open it.">⚗ Board view (alpha)</a></section>
   ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
   ${S.guestRoom ? guestPanel(S) : tourPanel(S)}
   <div class="grid">
