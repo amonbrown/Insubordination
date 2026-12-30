@@ -7,7 +7,7 @@ import * as AI from "./ai.js";
 const app = document.getElementById("app");
 const PASS_MS = 12 * 3600 * 1000;
 let GAME = "sf", NP = 2;
-let g = null, view = null, timer = null, autoNext = null, playAsk = null, shown = {};
+let g = null, view = null, timer = null, autoNext = null, playAsk = null, shown = {}, armyOpen = false;
 
 function passOK() { try { return Date.now() - +(localStorage.getItem("insub-board-ok") || 0) < PASS_MS; } catch (e) { return false; } }
 
@@ -28,7 +28,7 @@ function setup() {
   document.getElementById("startB").onclick = () => { GAME = picked(); NP = +document.getElementById("np").value; newGame(); };
 }
 function newGame() {
-  clearTimeout(timer); clearTimeout(autoNext); shown = {}; playAsk = null;
+  clearTimeout(timer); clearTimeout(autoNext); shown = {}; playAsk = null; armyOpen = false;
   const names = ["You", ...Array.from({ length: NP - 1 }, (_, i) => "Computer " + (i + 1))];
   g = M.createMulti("board", names.map((_, i) => "p" + i), names, { game: GAME });
   render();
@@ -97,16 +97,16 @@ function nextSpace(i) {
   }
   return `<div class="sp"><div class="slotx small">${t ? `<div class="nexttxt">${t}</div>` : `<span class="ghost">NEXT<br>ROUND</span>`}</div><div class="lab">NEXT ROUND</div></div>`;
 }
-function pile(i, n, label, face) {
+function pile(i, n, label, face, armyDeck = false) { // armyDeck: your own deck, which opens View my army
   const k = Math.min(n, 3);
-  return `<div class="sp"><div class="slotx small stack">${n ? Array.from({ length: k }, () => `<img class="card" src="${face}" alt="">`).join("") : `<span class="ghost">${label}</span>`}${n ? `<div class="cnt">${n}</div>` : ""}</div><div class="lab">${label}</div></div>`;
+  return `<div class="sp"><div class="slotx small stack${armyDeck ? " tapme" : ""}"${armyDeck ? ` id="myDeck" role="button" tabindex="0" title="View my army: who's left to draw"` : ""}>${n ? Array.from({ length: k }, () => `<img class="card" src="${face}" alt="">`).join("") : `<span class="ghost">${label}</span>`}${n ? `<div class="cnt">${n}</div>` : ""}</div><div class="lab">${label}${armyDeck ? `<br><span class="tapl">VIEW ARMY</span>` : ""}</div></div>`;
 }
 function edge(i, pos) {
   if (i === undefined) return `<div class="edge empty p-${pos}">Empty side (3 players)</div>`;
   const hand = view.handN ? view.handN[i] : 0;
   const sp = g.n === 2
-    ? pile(i, view.deckN[i], "DECK", backSrc(i)) + battleSpace(i) + nextSpace(i) + pile(i, view.discardN[i], "DISCARD", backSrc(i))
-    : battleSpace(i) + pile(i, view.deckN[i], "DECK", backSrc(i)) + pile(i, view.discardN[i], "DISCARD", backSrc(i)) + nextSpace(i);
+    ? pile(i, view.deckN[i], "DECK", backSrc(i), i === 0) + battleSpace(i) + nextSpace(i) + pile(i, view.discardN[i], "DISCARD", backSrc(i))
+    : battleSpace(i) + pile(i, view.deckN[i], "DECK", backSrc(i), i === 0) + pile(i, view.discardN[i], "DISCARD", backSrc(i)) + nextSpace(i);
   return `<div class="edge p-${pos} ${i === 0 ? "me" : "opp"}" style="--ac:${acol(i)}">
     <div class="ehd"><span class="nm">${i === 0 ? "YOU" : esc(g.names[i]).toUpperCase()}</span><span class="ar">${esc(aname(i)).toUpperCase()}${i ? ` · ${hand} IN HAND` : ""}</span><span class="pts">${g.score[i]}<small>PTS</small></span></div>
     <div class="spaces">${sp}</div></div>`;
@@ -200,6 +200,15 @@ function render() {
   const sg = document.getElementById("siegeGo"); if (sg) { sg.onclick = () => act(() => M.toSiege(g)); timer = setTimeout(() => { if (g.phase === "siege-reveal") act(() => M.toSiege(g)); }, 4000); }
   const nb = document.getElementById("nextBtn"); if (nb) nb.onclick = next;
   const a2 = document.getElementById("again2"); if (a2) a2.onclick = setup;
+  // your deck opens View my army: full color = still in your draw pile, gray = in your hand or already used
+  const md = document.getElementById("myDeck");
+  if (md) { const open = () => { armyOpen = true; render(); }; md.onclick = open; md.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } }; }
+  if (armyOpen && view.army) {
+    app.insertAdjacentHTML("beforeend", armyHTML({ ...view, me: 0 }, g.hands[0]));
+    const close = () => { armyOpen = false; render(); };
+    document.getElementById("armyClose").onclick = close;
+    document.getElementById("armyOv").onclick = e => { if (e.target.id === "armyOv") close(); };
+  }
   bindAgain();
 }
 function bindAgain() { const b = document.getElementById("again"); if (b) b.onclick = () => { if (g.phase === "over" || g.phase === "army" || confirm("Start a new game?")) setup(); }; }

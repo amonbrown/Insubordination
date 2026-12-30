@@ -17,6 +17,17 @@ main{padding:0 18px 24px}
 .setup select{font-size:16px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:#fff;width:100%}
 .setup .expset{display:flex;flex-wrap:wrap;gap:6px 16px;margin:4px 0 6px} .setup .expset label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400;cursor:pointer;font-size:15px}
 .setup .expset input{width:18px;height:18px}
+/* View my army (same window as Play the computer) */
+.overlay{position:fixed;inset:0;background:rgba(20,26,18,.72);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.army{max-width:860px;width:100%;max-height:92vh;overflow:auto;padding:20px 22px}
+.army h2{margin:0;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:28px;letter-spacing:.04em;color:var(--olv)}
+.army .grp{margin-top:14px} .army .grp .lbl{margin:0 0 6px}
+.army .cards{display:flex;flex-wrap:wrap;gap:8px}
+.army .card.sm{width:76px;height:106px}
+.army .used{filter:grayscale(1);opacity:.32}
+.army .key{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;font-size:13.5px}
+.army .key b{font-size:16px}
+@media (max-width:560px){.army{padding:14px}.army .card.sm{width:58px;height:81px}}
 .locked{max-width:520px;margin:60px auto;padding:28px;text-align:center}
 
 .table{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
@@ -52,6 +63,9 @@ main{padding:0 18px 24px}
 .slotx .ghost{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.14em;color:rgba(239,230,200,.35);text-align:center;padding:4px}
 .stack .card{position:absolute;inset:0}
 .stack .card:nth-child(2){transform:translate(2px,-2px)} .stack .card:nth-child(3){transform:translate(4px,-4px)}
+.slotx.tapme{cursor:pointer;border-color:var(--gold2);transition:box-shadow .15s,transform .15s}
+.slotx.tapme:hover,.slotx.tapme:focus-visible{box-shadow:0 0 0 3px rgba(226,194,90,.55),0 6px 16px rgba(0,0,0,.45);transform:translateY(-2px);outline:none}
+.tapl{color:var(--cream);font-weight:700}
 .cnt{position:absolute;right:-6px;bottom:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--gold);color:#1e2420;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 5px;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .battle{--w:104px;--h:146px}
 .small{--w:62px;--h:87px}
