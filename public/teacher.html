@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Insubordination — Teacher Dashboard</title><meta name="robots" content="noindex">
-<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/board.css">
 <style>
 main{padding:0 22px 26px}
 .gset{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;max-width:330px}
@@ -224,7 +224,7 @@ function watchMulti(S, g) {
       <span style="flex:1"></span>
       ${live.length > 1 || (live.length && k < 0) ? `<button id="wPrev" ${k <= 0 && k !== -1 ? "disabled" : ""}>← Previous game</button><button id="wNext" ${k >= live.length - 1 ? "disabled" : ""}>Next game →</button><span class="m">${k >= 0 ? `${k + 1} OF ${live.length} LIVE` : `${live.length} LIVE`}</span>` : ""}
       <button id="wHide" title="Use this when the screen is on a projector">${hideHands ? "👁 Show hands" : "🙈 Hide hands (projector)"}</button>${g.phase !== "over" ? `<button id="wEnd">End game</button>` : ""}<button class="cl" id="wClose">Close (Esc)</button></div>
-    <div class="wgrid"><section class="panel mboard">${g.phase === "army" || g.phase === "brief" ? "" : multiBoardHTML(g, { teacher: true, hide: hideHands })}<div class="mcenter">${mid}</div></section>
+    <div class="wgrid"><section class="panel mboard">${g.phase === "army" || g.phase === "brief" ? "" : tableHTML(g, { teacher: true, hide: hideHands })}<div class="mcenter">${mid}</div></section>
       <aside class="panel wlog"><h2>BATTLE LOG</h2>${multiLogHTML(g.log, n) || '<div class="muted">Battle reports appear here.</div>'}</aside></div></div>`;
 }
 function watchHTML(S) {
@@ -260,9 +260,10 @@ function watchHTML(S) {
       <span style="flex:1"></span>
       ${live.length > 1 || (live.length && k < 0) ? `<button id="wPrev" ${k <= 0 && k !== -1 ? "disabled" : ""}>← Previous game</button><button id="wNext" ${k >= live.length - 1 ? "disabled" : ""}>Next game →</button><span class="m">${k >= 0 ? `${k + 1} OF ${live.length} LIVE` : `${live.length} LIVE`}</span>` : ""}
       <button id="wHide" title="Use this when the screen is on a projector">${hideHands ? "👁 Show hands" : "🙈 Hide hands (projector)"}</button>${g.phase !== "over" ? `<button id="wEnd">End game</button>` : ""}<button class="cl" id="wClose">Close (Esc)</button></div>
-    <div class="wgrid"><section class="panel wboard"><div class="wside s0" style="border-color:${acol(0)}">${side(0)}</div>
+    <div class="wgrid">${boardOn() ? `<section class="panel mboard">${feltBoardHTML(g, { teacher: true, hide: hideHands, duel: true })}<div class="mcenter">${mid}</div></section>`
+      : `<section class="panel wboard"><div class="wside s0" style="border-color:${acol(0)}">${side(0)}</div>
       <div class="wcenter"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="wduel">${slot(0)}<div class="wvs">VS</div>${slot(1)}</div>${mid}</div>
-      <div class="wside s1" style="border-color:${acol(1)}">${side(1)}</div></section>
+      <div class="wside s1" style="border-color:${acol(1)}">${side(1)}</div></section>`}
       <aside class="panel wlog"><h2>BATTLE LOG</h2>${logHTML(g.log, n) || '<div class="muted">Battle reports appear here.</div>'}</aside></div></div>`;
 }
 
@@ -357,10 +358,10 @@ function tourPanel(S) {
     <div class="bracket">${cols.join("")}<div class="places"><h3 class="meta" style="margin:0 0 8px">FINAL PLACES</h3><ol>${places}</ol></div></div></section>`;
 }
 
+window.addEventListener("insub-view", () => { try { render(); } catch (e) {} }); // Board or Classic, from the 🎨 menu
 function render() {
   document.getElementById("net").innerHTML = connected ? "" : `<span class="offline">Reconnecting…</span>`;
   if (!snap) { app.innerHTML = `<div class="panel login"><p>Connecting to class ${esc(code.toUpperCase())}…</p></div>`; return; }
-  try { localStorage.setItem("insub-board-ok", String(Date.now())); } catch (e) {} // a 12-hour pass for the Board view (alpha) test page
   const S = snap, st = S.stats, students = S.students.slice().sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
   for (const s of [...sel]) if (!students.find(x => x.sid === s && !x.busy && !x.tour)) sel.delete(s);
   const gameOf = id => S.games.find(g => g.id === id);
@@ -392,8 +393,7 @@ function render() {
       <span class="muted small">${normGame(S.settings.game) === "base" ? ((S.settings.size || 2) > 4 ? "No special cards. 8 armies to choose from (the Special Forces armies, without their special cards)." : "No special cards. 4 armies to choose from.") : `${gameName(S.settings.game, 2)}: ${normGame(S.settings.game).split("+").length * 8} armies, each with 2 special cards.`} Applies to new games. Players choose their own army when a game starts.</span></div>
     <div style="display:flex;flex-direction:column;gap:10px"><label class="opt"><input type="checkbox" id="armyView" ${S.settings && S.settings.armyView ? "checked" : ""}> Students can view their army<br><span class="muted small">Shows which cards are still in their draw pile</span></label>
     <label class="opt"><input type="checkbox" id="fillCpu" ${S.settings && S.settings.fill ? "checked" : ""}> 🤖 Fill empty seats with computer players<br><span class="muted small">${fillOK(S) ? `Short on students? Computers fill each game up to ${S.settings.size || 2} players.` : "Not for the 2-player Base game. Pick an expansion or 3+ players."}</span></label></div>`}
-    <a class="go alt" href="/classes.html" style="text-decoration:none">🗂 All classes</a><button class="go alt" id="leave">Switch class</button>
-    <a class="go alt" href="/board.html" target="_blank" rel="opener" style="text-decoration:none;border-style:dashed" title="A test of the game drawn like the printed board. Only you can open it.">⚗ Board view (alpha)</a></section>
+    <a class="go alt" href="/classes.html" style="text-decoration:none">🗂 All classes</a><button class="go alt" id="leave">Switch class</button></section>
   ${msg ? `<p class="warn">${esc(msg)}</p>` : ""}
   ${S.guestRoom ? guestPanel(S) : tourPanel(S)}
   <div class="grid">

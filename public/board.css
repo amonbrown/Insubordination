@@ -1,0 +1,128 @@
+/* Board view: the game table drawn like the printed board. Used by class games, guest games, Play the computer
+   and the teacher's watch view for 2–4 players (5–8 player games keep the classic look). The 🎨 menu switches
+   between Board and Classic. Colors follow the website theme; sizes follow the space the board is given. */
+:root,html[data-theme="base"]{--bv-felt:#28321e;--bv-img:none;--bv-size:auto;--bv-lr:226,215,178;--bv-l2r:240,232,204;--bv-cr:244,238,218;--bv-gold:rgb(226,215,178);--bv-gold2:#F0E8CC;--bv-cream:#F4EEDA;--bv-goal1:#d9cfae;--bv-goal2:#f4eedb;--bv-rim:#161d12;--bv-on:#1e2420}
+html[data-theme="sf"]{--bv-felt:#2a2619;--bv-img:none;--bv-lr:201,162,39;--bv-l2r:226,194,90;--bv-cr:239,230,200;--bv-gold:#C9A227;--bv-gold2:#E2C25A;--bv-cream:#EFE6C8;--bv-goal1:#c9a227;--bv-goal2:#f0d77a;--bv-rim:#17140c}
+html[data-theme="ef"]{--bv-felt:#2a3037;--bv-img:none;--bv-lr:174,184,193;--bv-l2r:211,218,224;--bv-cr:238,241,243;--bv-gold:#AEB8C1;--bv-gold2:#D3DAE0;--bv-cream:#EEF1F3;--bv-goal1:#9aa5af;--bv-goal2:#e6ebef;--bv-rim:#161a1f}
+html[data-theme="af"]{--bv-felt:#2f3820;--bv-img:linear-gradient(rgba(20,24,12,.74),rgba(20,24,12,.74)),url(/themes/camo_allied.png);--bv-size:auto,300px;--bv-lr:200,185,138;--bv-l2r:227,214,168;--bv-cr:239,232,207;--bv-gold:#C8B98A;--bv-gold2:#E3D6A8;--bv-cream:#EFE8CF;--bv-goal1:#b9a66e;--bv-goal2:#ece0b4;--bv-rim:#1b2112}
+html[data-theme="cf"]{--bv-felt:#2b3038;--bv-img:linear-gradient(rgba(16,20,26,.76),rgba(16,20,26,.76)),url(/themes/camo_covert.png);--bv-size:auto,300px;--bv-lr:142,155,170;--bv-l2r:185,196,208;--bv-cr:228,234,240;--bv-gold:#8E9BAA;--bv-gold2:#B9C4D0;--bv-cream:#E4EAF0;--bv-goal1:#7f8c9b;--bv-goal2:#d8e0e8;--bv-rim:#14181e}
+
+.bv-host{container-type:inline-size;margin:8px 0 4px}
+.bv-felt{position:relative;background-color:var(--bv-felt);background-image:radial-gradient(ellipse at center,rgba(255,255,255,.05),transparent 70%),repeating-linear-gradient(0deg,rgba(0,0,0,.05) 0 1px,transparent 1px 4px),var(--bv-img);background-size:auto,auto,var(--bv-size);
+  border:3px solid var(--bv-gold);outline:6px solid var(--bv-rim);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4);padding:14px;color:var(--bv-cream);margin:6px}
+.bv-felt::after{content:"";position:absolute;inset:6px;border:1px solid rgba(var(--bv-lr),.45);border-radius:6px;pointer-events:none}
+
+/* one player's edge */
+.bv-edge{position:relative;min-width:0;border:1.5px solid rgba(var(--bv-lr),.7);border-radius:8px;padding:8px 10px 10px;background:rgba(0,0,0,.12)}
+.bv-edge.bv-me{box-shadow:inset 0 0 0 1px rgba(var(--bv-l2r),.35)}
+.bv-edge.bv-empty{display:flex;align-items:center;justify-content:center;color:rgba(var(--bv-cr),.35);font-size:13px;border-style:dashed}
+.bv-ehd{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.bv-nm{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:19px;letter-spacing:.05em;color:#fff;background:var(--ac);border:1.5px solid rgba(var(--bv-cr),.75);border-radius:4px 12px 12px 4px;padding:1px 12px 0 8px;line-height:1.2;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.4);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.bv-ar{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.16em;color:var(--bv-gold2)}
+.bv-pts{margin-left:auto;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;color:var(--bv-cream);white-space:nowrap}
+.bv-pts small{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.14em;color:var(--bv-gold2);margin-left:3px}
+.bv-spaces{display:flex;gap:10px;align-items:flex-start;justify-content:center;flex-wrap:nowrap}
+.bv-four .bv-spaces{flex-wrap:wrap}
+.bv-sp{display:flex;flex-direction:column;align-items:center;gap:4px}
+.bv-lab{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.18em;color:var(--bv-gold2);opacity:.9;text-align:center}
+.bv-slot{position:relative;width:var(--w);height:var(--h);border:1.5px solid rgba(var(--bv-lr),.75);border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.14)}
+.bv-slot.bv-dot{border-style:dashed;border-color:var(--bv-gold2)}
+.bv-slot .card{width:100%!important;height:100%!important;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+.bv-ghost{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.14em;color:rgba(var(--bv-cr),.35);text-align:center;padding:4px}
+.bv-stack .card{position:absolute;inset:0}
+.bv-stack .card:nth-child(2){transform:translate(2px,-2px)} .bv-stack .card:nth-child(3){transform:translate(4px,-4px)}
+.bv-cnt{position:absolute;right:-6px;bottom:-6px;min-width:22px;height:22px;border-radius:11px;background:var(--bv-gold);color:var(--bv-on);font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 5px;z-index:3;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.bv-big{--w:104px;--h:146px}
+.bv-sm{--w:62px;--h:87px}
+.bv-fd{position:absolute;left:50%;top:-22px;transform:translateX(-50%);display:flex;gap:4px;z-index:0}
+.bv-hasfd{margin-top:22px}
+.bv-fd img{width:40px;height:56px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.bv-big .card.bv-top{position:relative;z-index:1}
+.bv-role{position:absolute;top:-11px;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;font-family:'IBM Plex Mono',monospace;font-size:9.5px;font-weight:700;letter-spacing:.16em;padding:2px 7px;border-radius:4px;background:var(--bv-cream);color:#1e2420}
+.bv-role.t{background:#A32A23;color:#fff} .bv-role.w{background:var(--bv-gold);color:var(--bv-on)} .bv-role.o{background:#555;color:#ddd} .bv-role.e{background:#2D5B8A;color:#fff}
+.bv-gain{position:absolute;bottom:-10px;right:-12px;z-index:4;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:20px;color:var(--bv-on);background:var(--bv-gold2);border-radius:12px;padding:0 9px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.bv-gain.zero{background:rgba(var(--bv-cr),.25);color:var(--bv-cream)}
+.bv-chosen{opacity:.6;outline:2px solid var(--bv-gold2);outline-offset:2px}
+.bv-note{font-size:10.5px;line-height:1.25;text-align:center;color:var(--bv-gold2);padding:4px}
+.bv-under{font-size:10.5px;color:var(--bv-gold2);text-align:center;max-width:220px;margin-top:2px}
+.bv-acting{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.12em;color:var(--bv-on);background:var(--bv-gold2);border-radius:4px;padding:2px 7px;margin-left:4px}
+.bv-hand{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.bv-hand .card{width:34px;height:48px;border-radius:3px}
+.bv-deal{animation:bvdeal .45s cubic-bezier(.2,.8,.3,1.2)}
+@keyframes bvdeal{from{transform:translateY(-30px) rotate(-6deg) scale(.85);opacity:0}to{transform:none;opacity:1}}
+.bv-tap{cursor:pointer;border-color:var(--bv-gold2);transition:box-shadow .15s,transform .15s}
+.bv-tap:hover,.bv-tap:focus-visible{box-shadow:0 0 0 3px rgba(var(--bv-l2r),.55),0 6px 16px rgba(0,0,0,.45);transform:translateY(-2px);outline:none}
+.bv-tapl{color:var(--bv-cream);font-weight:700}
+.bv-dog{width:20px;height:13px;border-radius:3px 7px 7px 3px;background:var(--ac);border:1px solid rgba(255,255,255,.7);box-shadow:0 1px 3px rgba(0,0,0,.5);font-size:8px;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center}
+.bv-tags{position:absolute;right:3px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px}
+
+/* 2 players: track down the left edge */
+.bv-two{display:grid;grid-template-columns:74px minmax(0,1fr);gap:14px}
+.bv-halves{display:grid;gap:12px;min-width:0}
+.bv-mid{display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px;border-top:1px dashed rgba(var(--bv-lr),.5);border-bottom:1px dashed rgba(var(--bv-lr),.5);padding:6px 0;text-align:center;flex-wrap:wrap}
+.bv-r{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.2em;color:var(--bv-gold2)}
+.bv-bn{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:22px;letter-spacing:.06em;color:var(--bv-cream)}
+.bv-vt{display:flex;flex-direction:column-reverse;gap:4px}
+.bv-vt .bv-tc{position:relative;height:38px;border:1.5px solid rgba(var(--bv-lr),.8);border-radius:6px;display:flex;align-items:center;padding-left:6px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:19px;color:var(--bv-gold2)}
+.bv-tc.goal{background:linear-gradient(135deg,var(--bv-goal1),var(--bv-goal2));color:var(--bv-on)}
+.bv-trk{font-family:'IBM Plex Mono',monospace;font-size:8.5px;letter-spacing:.14em;color:var(--bv-gold2);text-align:center;margin-top:4px}
+
+/* Melee: one edge per player, the 0–16 track below */
+.bv-four{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);gap:12px}
+.bv-four .p-top{grid-column:2;grid-row:1} .bv-four .p-left{grid-column:1;grid-row:2} .bv-four .p-right{grid-column:3;grid-row:2} .bv-four .p-bot{grid-column:2;grid-row:3}
+.bv-centre{grid-column:2;grid-row:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px dashed rgba(var(--bv-lr),.5);border-radius:8px;padding:10px;min-height:150px}
+.bv-centre .bv-bn{margin-top:6px} .bv-rl{font-size:12.5px;margin-top:6px;color:var(--bv-cream)} .bv-rl b{color:var(--bv-gold2)}
+.bv-corner{border:1px solid rgba(var(--bv-lr),.35);border-radius:8px;padding:8px 10px;font-size:11.5px;line-height:1.4;color:rgba(var(--bv-cr),.8)}
+.bv-corner b{font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.16em;color:var(--bv-gold2);display:block;margin-bottom:3px}
+.bv-four .k1{grid-column:1;grid-row:1} .bv-four .k2{grid-column:3;grid-row:1} .bv-four .k3{grid-column:1;grid-row:3} .bv-four .k4{grid-column:3;grid-row:3}
+.bv-ht{margin:16px 6px 6px;background-color:var(--bv-felt);background-image:var(--bv-img);background-size:var(--bv-size);border:3px solid var(--bv-gold);outline:6px solid var(--bv-rim);border-radius:10px;padding:10px;display:grid;grid-template-columns:repeat(9,1fr);gap:6px}
+.bv-ht .bv-tc{position:relative;height:52px;border:1.5px solid rgba(var(--bv-lr),.85);border-radius:6px;padding:3px 6px;font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:21px;color:var(--bv-gold2)}
+.bv-ht .bv-tc small{position:absolute;left:5px;bottom:3px;font-family:'IBM Plex Mono',monospace;font-size:7.5px;letter-spacing:.1em}
+.bv-ht .bv-logo{display:flex;flex-direction:column;justify-content:center;line-height:1}
+.bv-ht .bv-logo b{font-family:'Big Shoulders Stencil',Impact,sans-serif;font-size:14px;color:var(--bv-cream)}
+.bv-ht .bv-logo span{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.12em;color:var(--bv-gold2);margin-top:3px}
+.bv-ht .bv-tags{flex-direction:row;flex-wrap:wrap;right:4px;top:auto;bottom:4px;transform:none;max-width:46px;justify-content:flex-end}
+
+/* narrower boards: the Melee edges stack, your edge last */
+@container (max-width:980px){
+  .bv-four .bv-big{--w:96px;--h:134px} .bv-four .bv-sm{--w:58px;--h:81px}
+  .bv-four{grid-template-columns:1fr;gap:10px}
+  .bv-four .p-top,.bv-four .p-left,.bv-four .p-right,.bv-four .p-bot,.bv-four .bv-centre{grid-column:1;grid-row:auto}
+  .bv-four .p-top{order:1} .bv-four .p-left{order:2} .bv-four .p-right{order:3} .bv-four .bv-centre{order:4;min-height:0} .bv-four .p-bot{order:5}
+  .bv-four .bv-corner,.bv-four .bv-edge.bv-empty{display:none}
+}
+/* phones */
+@container (max-width:640px){
+  .bv-felt{padding:10px;margin:4px}
+  .bv-edge{padding:7px 6px 9px}
+  .bv-nm{font-size:16px;padding:1px 9px 0 6px} .bv-pts{font-size:19px}
+  .bv-big,.bv-four .bv-big{--w:74px;--h:104px} .bv-sm,.bv-four .bv-sm{--w:48px;--h:67px}
+  .bv-spaces,.bv-four .bv-spaces{gap:6px;flex-wrap:wrap;row-gap:14px}
+  .bv-lab{font-size:7.5px;letter-spacing:.1em}
+  .bv-ghost{font-size:7.5px;letter-spacing:.08em}
+  .bv-gain{font-size:16px;bottom:-8px;right:-8px;padding:0 7px}
+  .bv-role{font-size:8px;padding:1px 5px;letter-spacing:.1em}
+  .bv-fd img{width:30px;height:42px}
+  .bv-two{grid-template-columns:1fr;gap:10px}
+  .bv-vt{flex-direction:row;gap:3px}
+  .bv-vt .bv-tc{flex:1;height:40px;padding:2px 0 0;justify-content:center;align-items:flex-start;font-size:15px}
+  .bv-vt .bv-tags{right:auto;left:50%;top:auto;bottom:2px;transform:translateX(-50%);flex-direction:row}
+  .bv-vt .bv-dog,.bv-ht .bv-dog{width:12px;height:11px;font-size:7px;border-radius:2px 5px 5px 2px}
+  .bv-trk{display:none}
+  .bv-mid{min-height:34px;gap:8px} .bv-bn{font-size:18px} .bv-r{font-size:9.5px}
+  .bv-ht{padding:6px;gap:3px;margin-top:12px}
+  .bv-ht .bv-tc{height:40px;font-size:15px;padding:2px 4px}
+  .bv-ht .bv-tc small{display:none}
+  .bv-ht .bv-logo b{font-size:9px} .bv-ht .bv-logo span{display:none}
+  .bv-ht .bv-tags{max-width:28px;right:2px;bottom:2px}
+}
+/* the narrowest boards (phones, inside a page) */
+@container (max-width:420px){
+  .bv-big,.bv-four .bv-big{--w:66px;--h:92px} .bv-sm,.bv-four .bv-sm{--w:44px;--h:62px}
+  .bv-spaces,.bv-four .bv-spaces{gap:5px}
+  .bv-felt{padding:8px} .bv-edge{padding:6px 4px 8px}
+}
+/* the 🎨 menu: Board or Classic */
+.thememenu .tt2{margin-top:6px;border-top:1px solid #e5dfcc;padding-top:8px}
+.thememenu .vw{display:flex;gap:4px;padding:0 4px 4px}
+.thememenu .vw button{flex:1;justify-content:center;border:1.5px solid #d9d2bb}

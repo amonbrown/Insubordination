@@ -16,8 +16,11 @@ function setTheme(k) { if (!THEMES.some(t => t[0] === k)) k = "base"; document.d
       e.stopPropagation(); if (menu) return close();
       menu = document.createElement("div"); menu.className = "thememenu";
       const cur = document.documentElement.dataset.theme;
-      menu.innerHTML = `<div class="tt">WEBSITE THEME</div>` + THEMES.map(([k, t, bg]) => `<button data-th="${k}" class="${cur === k ? "on" : ""}"><span class="sw" style="background:${bg};background-size:cover"></span>${t}</button>`).join("");
-      menu.onclick = ev => { const x = ev.target.closest("[data-th]"); if (x) { setTheme(x.dataset.th); close(); } ev.stopPropagation(); };
+      const bv = typeof boardOn === "function" ? boardOn() : true;
+      menu.innerHTML = `<div class="tt">WEBSITE THEME</div>` + THEMES.map(([k, t, bg]) => `<button data-th="${k}" class="${cur === k ? "on" : ""}"><span class="sw" style="background:${bg};background-size:cover"></span>${t}</button>`).join("")
+        + `<div class="tt tt2">GAME TABLE</div><div class="vw"><button data-vw="board" class="${bv ? "on" : ""}">Board</button><button data-vw="classic" class="${bv ? "" : "on"}">Classic</button></div>`;
+      menu.onclick = ev => { const x = ev.target.closest("[data-th]"); if (x) { setTheme(x.dataset.th); close(); }
+        const v = ev.target.closest("[data-vw]"); if (v) { setView(v.dataset.vw); close(); } ev.stopPropagation(); };
       document.body.appendChild(menu);
     };
     document.addEventListener("click", close);
@@ -509,3 +512,133 @@ function armyHTML(g, myHand) {
     ${groups.map(([name, ranks]) => `<div class="grp"><div class="lbl">${name}</div><div class="cards">${row(ranks)}</div></div>`).join("")}
   </div></div>`;
 }
+
+// ===================== Board view =====================
+// The 2–4 player table drawn like the printed board. Board is the default; the 🎨 menu switches to Classic
+// (saved on this device). 5–8 player games always use the classic seats. Styles: /board.css.
+function boardOn() { try { return localStorage.getItem("insub-view") !== "classic"; } catch (e) { return true; } }
+function setView(k) { try { localStorage.setItem("insub-view", k === "classic" ? "classic" : "board"); } catch (e) {} window.dispatchEvent(new Event("insub-view")); }
+window.addEventListener("storage", e => { if (e.key === "insub-view") window.dispatchEvent(new Event("insub-view")); });
+// your own deck opens View my army (when the page has that button)
+document.addEventListener("click", e => { const d = e.target.closest && e.target.closest("#bvDeck"); if (d) { const b = document.getElementById("armyBtn"); if (b) b.click(); } });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target && e.target.id === "bvDeck") { e.preventDefault(); const b = document.getElementById("armyBtn"); if (b) b.click(); } });
+const BV_OPEN = ["siege-reveal", "call", "decide", "repair", "result", "over"];
+const bvShown = {}; // which cards were already on the table, so only new ones slide in
+function bvImg(src, cls, key, title) {
+  const fresh = key && bvShown[key] !== src; if (key) bvShown[key] = src;
+  return `<img class="card ${cls || ""}${fresh ? " bv-deal" : ""}" src="${src}" alt=""${title ? ` title="${esc(title)}"` : ""}>`;
+}
+// g: a 2–4 player game as the page has it. opts.me: your seat (-1 for the teacher); opts.teacher, opts.hide (projector);
+// opts.duel: the 2-player Base game (one card a battle; plays/myPlay are single cards)
+function feltBoardHTML(g, opts = {}) {
+  const n = g.names.length, me = opts.me ?? -1, T = !!opts.teacher, hide = !!opts.hide, duel = !!opts.duel;
+  const open = BV_OPEN.includes(g.phase), round = g.round || 0, lvl = g.level || 0, target = g.target || 10;
+  const one = x => x === null || x === undefined ? null : Array.isArray(x) ? (x.length ? x : null) : [x];
+  const R = !duel && n > 2 ? meleeRoles(g) : null;
+  const gainOf = i => {
+    if (!g.res || !["result", "over"].includes(g.phase)) return null;
+    if (duel) return g.res.w === null || g.res.w === undefined ? (g.res.k ? 0 : null) : (g.res.w === i ? g.res.p : 0);
+    return g.res.gains ? g.res.gains[i] : null;
+  };
+  const seatCards = i => { // what sits in this player's Battle space
+    if (duel) {
+      const shownNow = g.phase === "result" || g.phase === "siege-reveal" || g.phase === "over";
+      if (T) { const c = one(g.plays && g.plays[i]); if (!c) return {}; return shownNow ? { face: c } : hide ? { back: true } : { face: c, tag: "PICKED", chosen: true }; }
+      if (g.plays) return { face: one(g.plays[i]) };
+      if (i === me && g.myPlay !== null && g.myPlay !== undefined) return { face: one(g.myPlay), chosen: true, tag: "YOUR CARD" };
+      return g.picked && g.picked[i] && g.phase !== "over" ? { back: true } : {};
+    }
+    const plays = T ? (open && g.plays[i] && g.plays[i].length ? g.plays[i] : null) : one(g.plays ? g.plays[i] : null);
+    if (plays) return { face: plays };
+    if (g.early && g.early[i]) return { face: g.early[i], tag: "REVEALED FIRST" };
+    if (g.phase === "over") return {};
+    if (T) { const p = g.plays[i] && g.plays[i].length ? g.plays[i] : null; return p ? (hide ? { back: true } : { face: p, tag: "PICKED", chosen: true }) : {}; }
+    if (i === me && g.myPlay && g.myPlay.length) return { face: g.myPlay, tag: "YOUR CARD", chosen: true };
+    return g.picked && g.picked[i] ? { back: true } : {};
+  };
+  const role = i => {
+    if (g.sd && !g.sd.includes(i) && g.phase !== "over") return `<div class="bv-role o">SITTING OUT</div>`;
+    const sc = seatCards(i); if (sc.tag === "REVEALED FIRST") return `<div class="bv-role e">REVEALED FIRST</div>`;
+    if (!R || !R.targets) return "";
+    if (R.targets.includes(i)) return `<div class="bv-role t">TARGET</div>`;
+    if (R.lone === i) return `<div class="bv-role w">LONE WOLF</div>`;
+    return R.allies.includes(i) ? `<div class="bv-role">ALLY</div>` : "";
+  };
+  const battle = i => {
+    const sc = seatCards(i), key = (opts.key || "") + i;
+    let first = "", second = "";
+    if (sc.face) {
+      first = bvImg(cardSrc(i, sc.face[0]), "bv-top" + (sc.chosen ? " bv-chosen" : ""), "b" + key, rank(sc.face[0]));
+      if (sc.face[1] !== undefined) second = bvImg(cardSrc(i, sc.face[1]), sc.chosen ? "bv-chosen" : "", "w" + key, rank(sc.face[1]));
+    } else if (sc.back) first = bvImg(backSrc(i), "bv-top", "p" + key + ":" + round + ":" + lvl);
+    const fdn = (g.fd && g.fd[i]) || 0, showFd = fdn && !["result", "over"].includes(g.phase);
+    const under = showFd ? `<div class="bv-fd">${Array.from({ length: Math.min(fdn, 4) }, () => `<img src="${backSrc(i)}" alt="">`).join("")}</div>` : "";
+    const gn = gainOf(i), gain = gn === null || gn === undefined || !sc.face ? "" : `<div class="bv-gain ${gn ? "" : "zero"}">${gn > 0 ? "+" + gn : gn}</div>`;
+    const called = !duel && g.called && g.called[i] !== undefined && sc.face ? `<div class="bv-under">called in ${an(rank(g.called[i]))} ${esc(rank(g.called[i]))}</div>` : "";
+    const wingUsed = second || (g.need && g.need[i] === 2);
+    return `<div class="bv-sp"><div class="bv-slot bv-big${showFd ? " bv-hasfd" : ""}">${under}${first || `<span class="bv-ghost">${g.phase === "siege" ? "ATTACK<br>CARD" : "BATTLE"}</span>`}${role(i)}${gain}</div><div class="bv-lab">BATTLE${showFd ? ` · ${fdn} UNDER` : ""}${sc.tag && sc.tag !== "REVEALED FIRST" && !sc.back ? ` · ${sc.tag}` : ""}</div>${called}</div>`
+      + (g.sf ? `<div class="bv-sp"><div class="bv-slot bv-big bv-dot" style="${wingUsed ? "" : "opacity:.55"}">${second || `<span class="bv-ghost">WINGMAN</span>`}</div><div class="bv-lab">WINGMAN</div></div>` : "");
+  };
+  const nextSp = i => {
+    if (!g.sf) return "";
+    let t = "";
+    if (i === me && g.fx) {
+      const f = g.fx, bits = [];
+      if (f.bonus) bits.push("BLITZ<br>next card +" + f.bonus);
+      if (f.extra) bits.push("FLAGSHIP<br>hold 5");
+      if (f.wing) bits.push("WINGMAN<br>play 2 cards");
+      if (f.sentry || f.sentryNow) bits.push("SENTRY<br>can't be upset");
+      if (f.promo || f.promoNow) bits.push("PROMOTION");
+      t = bits.join("<br><br>");
+    }
+    return `<div class="bv-sp"><div class="bv-slot bv-sm">${t ? `<div class="bv-note">${t}</div>` : `<span class="bv-ghost">NEXT<br>ROUND</span>`}</div><div class="bv-lab">NEXT ROUND</div></div>`;
+  };
+  const pile = (i, cnt, label, deck) => {
+    const k = Math.min(cnt || 0, 3), tap = deck && i === me && opts.army;
+    return `<div class="bv-sp"><div class="bv-slot bv-sm bv-stack${tap ? " bv-tap" : ""}"${tap ? ` id="bvDeck" role="button" tabindex="0" title="View my army: who's left to draw"` : ""}>${cnt ? Array.from({ length: k }, () => `<img class="card" src="${backSrc(i)}" alt="">`).join("") : `<span class="bv-ghost">${label}</span>`}${cnt ? `<div class="bv-cnt">${cnt}</div>` : ""}</div><div class="bv-lab">${label}${tap ? `<br><span class="bv-tapl">VIEW ARMY</span>` : ""}</div></div>`;
+  };
+  const handRow = i => {
+    let cards = null;
+    if (T) cards = (g.hands && g.hands[i] || []).map(c => hide ? `<img class="card" src="${backSrc(i)}" alt="">` : cardImg(cardSrc(i, c), "", `title="${esc(rank(c))}"`));
+    else if (i !== me && g.oppHands && g.oppHands[i]) cards = g.oppHands[i].map(c => cardImg(cardSrc(i, c), "", `title="${esc(rank(c))}"`));
+    else if (i !== me && duel && g.oppHand) cards = g.oppHand.map(c => cardImg(cardSrc(i, c), "", `title="${esc(rank(c))}"`));
+    return cards && cards.length ? `<div class="bv-hand">${cards.join("")}</div>` : "";
+  };
+  const edge = (i, pos) => {
+    if (i === undefined) return `<div class="bv-edge bv-empty p-${pos}">Empty side (3 players)</div>`;
+    const hn = g.handN ? g.handN[i] : (g.hands && g.hands[i] ? g.hands[i].length : 0);
+    const acting = (g.acting || []).includes(i) && !["result", "over"].includes(g.phase) ? `<span class="bv-acting">${g.phase === "call" ? "CALLING IN" : g.phase === "repair" ? "FIELD REPAIR" : "DECIDING"}</span>` : "";
+    const sp = n === 2 ? pile(i, g.deckN[i], "DECK", true) + battle(i) + nextSp(i) + pile(i, g.discardN[i], "DISCARD")
+      : battle(i) + pile(i, g.deckN[i], "DECK", true) + pile(i, g.discardN[i], "DISCARD") + nextSp(i);
+    return `<div class="bv-edge p-${pos}${i === me ? " bv-me" : ""}" style="--ac:${acol(i)}">
+      <div class="bv-ehd"><span class="bv-nm">${i === me ? "YOU" : esc(g.names[i]).toUpperCase()}</span><span class="bv-ar">${esc(aname(i)).toUpperCase()}${i !== me && hn !== undefined ? ` · ${hn} IN HAND` : ""}</span>${acting}<span class="bv-pts">${g.score[i]}<small>PTS</small></span></div>
+      <div class="bv-spaces">${sp}</div>${handRow(i)}</div>`;
+  };
+  const dogs = at => {
+    const who = g.score.map((s, i) => i).filter(i => Math.min(g.score[i], target) === at);
+    return who.length ? `<div class="bv-tags">${who.map(i => `<div class="bv-dog" style="--ac:${acol(i)}" title="${esc(g.names[i])}: ${g.score[i]}">${i === me ? "★" : i + 1}</div>`).join("")}</div>` : "";
+  };
+  const bn = g.phase === "choose" ? (g.sd ? "SUDDEN DEATH" : "CHOOSE") : g.phase === "siege" || g.phase === "siege-reveal" ? (lvl > 1 ? "REINFORCEMENTS!" : "SIEGE!")
+    : g.phase === "call" ? "SPOTTER!" : g.phase === "decide" ? "DECISION!" : g.phase === "repair" ? "FIELD REPAIR"
+    : (g.phase === "result" || g.phase === "over") && g.res ? (duel ? resBanner(g.res, g.names) : multiBanner(g, true)) : "";
+  const head = `ROUND ${round} · FIRST TO ${target}`;
+  const base = me >= 0 ? me : 0, at = k => (base + k) % n;
+  if (n === 2) {
+    const top = Math.max(target, 1), cells = Array.from({ length: top + 1 }, (_, k) => `<div class="bv-tc${k === target ? " goal" : ""}">${k}${dogs(k)}</div>`).join("");
+    return `<div class="bv-host"><div class="bv-felt bv-two"><div><div class="bv-vt">${cells}</div><div class="bv-trk">COMMAND<br>TRACK</div></div>
+      <div class="bv-halves">${edge(at(1), "top")}<div class="bv-mid"><span class="bv-r">${head}</span><span class="bv-bn">${bn}</span></div>${edge(at(0), "bot")}</div></div></div>`;
+  }
+  const seat = n === 3 ? { bot: at(0), left: at(1), top: at(2), right: undefined } : { bot: at(0), left: at(1), top: at(2), right: at(3) };
+  const rl = R && R.targets && R.targets.length && open ? `<div class="bv-rl">${R.targets.length > 1 ? "Targets" : "Target"}: <b>${R.targets.map(i => i === me ? "You" : esc(g.names[i])).join(", ")}</b>${R.lone >= 0 ? ` · Lone Wolf: <b>${R.lone === me ? "You" : esc(g.names[R.lone])}</b>` : ""}</div>` : "";
+  const goals = [14, 16, target];
+  const cell = k => `<div class="bv-tc${goals.includes(k) && k <= 16 && (k === target || (n === 3 && k === 14) || (n === 4 && k === 16)) ? " goal" : ""}">${k}${k === target ? "<small>GOAL</small>" : ""}${dogs(k)}</div>`;
+  const track = target <= 16 ? `<div class="bv-ht">${Array.from({ length: 9 }, (_, k) => cell(k)).join("")}<div class="bv-tc bv-logo"><b>INSUB-<br>ORDINATION</b><span>COMMAND TRACK</span></div>${[16, 15, 14, 13, 12, 11, 10, 9].map(cell).join("")}</div>` : "";
+  return `<div class="bv-host"><div class="bv-felt bv-four">
+    <div class="bv-corner k1"><b>CHAIN OF COMMAND</b>Commander › Marshal › General › Colonel › Captain › Lieutenant › Sergeant › Corporal › Sniper › Spy › Saboteur</div>
+    <div class="bv-corner k2"><b>UPSETS · 2 PTS</b>Snipers beat Colonels and Captains. Spies and Saboteurs beat High Command. A Corporal win scores 2.</div>
+    <div class="bv-corner k3"><b>MELEE ORDERS</b>Lowest card is the target. Ties: every tied card is a target. Each ally battles each target. Beat the leader: +1 bounty.</div>
+    <div class="bv-corner k4"><b>${g.sf ? "ORDER OF POWERS" : "SIEGE"}</b>${g.sf ? "Sandstorm › Intercept › Spotter › Scout › Mirage › the battle › after the battle" : "Everyone plays the same rank: 2 face down each, play again, every point ×2."}</div>
+    ${edge(seat.top, "top")}${edge(seat.left, "left")}<div class="bv-centre"><div class="bv-r">${head}</div><div class="bv-bn">${bn}</div>${rl}</div>${edge(seat.right, "right")}${edge(seat.bot, "bot")}</div>${track}</div>`;
+}
+// every 2–4 player table goes through here: board view when it's on, the classic seats otherwise
+function tableHTML(g, opts = {}) { return boardOn() && !g.ffa && g.names.length <= 4 ? feltBoardHTML(g, opts) : multiBoardHTML(g, opts); }

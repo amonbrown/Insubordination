@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Insubordination — Classroom</title>
-<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/fonts.css"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/board.css">
 <style>
 main{padding:0 22px 22px}
 .join{max-width:420px;margin:40px auto;padding:26px 28px}
@@ -483,7 +483,7 @@ function renderMulti(g, extra) {
   const sp = g.hand.filter(c => typeof c === "string");
   app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel mboard">
     <div class="rnd" style="text-align:center">${esc(gameLabel(g)).toUpperCase()} · ROUND ${g.round} · FIRST TO ${g.target}</div>
-    ${multiBoardHTML(view, { me })}
+    ${tableHTML(view, { me, army: !!g.army })}
     <div class="mcenter">${mid}${act}</div>
     <div class="myarea"><div class="lbl" style="margin-top:0">YOUR HAND</div><div class="hand">${hand.map(c => cardImg(cardSrc(me, c), canPick ? "pick" : "", canPick ? `data-c="${c}" title="Play the ${esc(rank(c))}"` : `title="${esc(rank(c))}"`)).join("") || '<i class="muted">empty</i>'}</div>
       ${sp.map(c => spHelp(c, g.ffa)).join("")}${intel}
@@ -537,6 +537,14 @@ function renderGame(g, extra) {
   if (shown && g.res && g.phase !== "siege-reveal") mid = `<div class="banner">${resBanner(g.res, names)}</div><div class="sub">${resSub(g.res)}</div>` + (g.phase === "result" ? `<div class="nextin" id="nextIn">${nextInText()}</div>${nextBtnHTML(g)}` : "");
   if (g.phase === "over") { const [h, s] = finalText(g.score, g.final && g.final.why, names, me, g.target, g.final && g.final.winner); mid += `<div class="final">GAME OVER · ${h}</div><div class="sub">${s}</div>` + (extra || (guest ? `<p><button class="go" id="gHome" style="font-size:18px;padding:12px 22px">← Back to the main page</button></p>` : tour ? tourNote() : `<p class="muted">Your teacher will start your next game.</p>`)); }
   const sides = me === 0 ? [0, 1] : [0, 1]; // Cobalt always on the left
+  if (boardOn()) { // board view: the 2-player side of the board, your hand below it
+    const bview = { ...g, myPlay: g.myPlay !== null && g.myPlay !== undefined ? g.myPlay : pending ? myPick.card : null, picked: g.picked.map((x, i) => x || (i === me && pending)) };
+    app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel mboard">
+      ${feltBoardHTML(bview, { me, duel: true, army: !!g.army })}<div class="mcenter">${mid}</div>
+      <div class="myarea"><div class="lbl" style="margin-top:0">YOUR HAND</div><div class="hand">${myHand.map(c => cardImg(cardSrc(me, c), canPick ? "pick" : "", canPick ? `data-c="${c}" title="Play the ${rank(c)}"` : `title="${rank(c)}"`)).join("") || '<i class="muted">empty</i>'}</div>
+      ${g.army ? `<button class="armybtn" id="armyBtn">View my army</button>` : ""}</div></section>
+      <aside class="panel"><h2>BATTLE LOG</h2>${logHTML(g.log, names) || '<div class="muted">Battle reports appear here.</div>'}</aside></div>`;
+  } else
   app.innerHTML = `${tourBar()}<div class="wrap"><section class="panel board" style="--c0:${acol(0)};--c1:${acol(1)}"><div class="side" id="side0">${side(0)}</div>
     <div id="center"><div class="rnd">ROUND ${g.round}</div>${fd}<div class="duel">${slot(0)}<div class="vs">VS</div>${slot(1)}</div>${mid}</div>
     <div class="side" id="side1">${side(1)}</div></section>
@@ -552,6 +560,7 @@ function renderGame(g, extra) {
   const ov = document.getElementById("armyOv"); if (ov) ov.onclick = e => { if (e.target === ov) close(); };
   const cb = document.getElementById("armyClose"); if (cb) cb.onclick = close;
 }
+window.addEventListener("insub-view", () => { try { if (state) render(); } catch (e) {} }); // Board or Classic, from the 🎨 menu
 // ----- "Who beats who?" reference -----
 function bindRules(me) {
   if (!rulesOpen) return;

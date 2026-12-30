@@ -84,7 +84,7 @@ function render() {
   const sp = g.hands[0].filter(c => typeof c === "string");
   app.innerHTML = `${head}<div class="wrap"><section class="panel mboard">
     <div class="rnd" style="text-align:center">${esc(gameLabel(view)).toUpperCase()} · ROUND ${g.round} · FIRST TO ${g.target}</div>
-    ${multiBoardHTML(view, { me })}
+    ${tableHTML(view, { me, army: ARMY_OK })}
     <div class="mcenter">${mid}${actHTML}</div>
     <div class="myarea"><div class="lbl" style="margin-top:0">YOUR HAND</div><div class="hand">${g.hands[0].map(c => cardImg(cardSrc(0, c), canPickNow ? "pick" : "", canPickNow ? `data-c="${c}" title="Play the ${esc(rank(c))}"` : `title="${esc(rank(c))}"`)).join("") || '<i class="muted">empty</i>'}</div>
       ${sp.map(c => spHelp(c, view.ffa)).join("")}${intel}
@@ -110,3 +110,5 @@ function render() {
 function bindAgain() { const b = document.getElementById("again"); if (b) b.onclick = () => { if (g.phase === "over" || g.phase === "army" || confirm("Start a new game?")) newGame(); }; }
 
 newGame();
+
+window.addEventListener("insub-view", () => { if (g && g.phase !== "army" && g.phase !== "brief") render(); }); // Board or Classic, from the 🎨 menu
